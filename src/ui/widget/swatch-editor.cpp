@@ -115,7 +115,7 @@ int get_max_gridview_height() {
 SwatchEditor::SwatchEditor(Colors::Space::Type space, Glib::ustring prefs_path):
     Box(Gtk::Orientation::VERTICAL),
     _colors(new Colors::ColorSet()),
-    _color_picker(ColorPickerPanel::create(space, get_plate_type_preference(prefs_path.c_str(), ColorPickerPanel::None), _colors)),
+    _color_picker(ColorPickerPanel::create(get_plate_type_preference(prefs_path.c_str(), ColorPickerPanel::None), _colors)),
     _prefs_path(prefs_path),
     _builder(create_builder("swatch-editor.ui")),
     _main(get_widget<Gtk::Box>(_builder, "main")),

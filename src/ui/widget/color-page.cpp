@@ -45,7 +45,7 @@ ColorPage::ColorPage(std::shared_ptr<Space::AnySpace> space, std::shared_ptr<Col
     _specific_changed_connection = _specific_colors->signal_changed.connect([this]() {
         auto scoped = SignalBlocker{_selected_changed_connection};
         for (auto &[id, color] : *_specific_colors) {
-            _selected_colors->set(id, color);
+            _selected_colors->set(id, color, false);
         }
     });
 
@@ -60,7 +60,7 @@ ColorPage::ColorPage(std::shared_ptr<Space::AnySpace> space, std::shared_ptr<Col
         }
     });
 
-    _selected_colors->signal_cleared.connect([this]() {
+    _selected_cleared_connection = _selected_colors->signal_cleared.connect([this]() {
         auto scoped = SignalBlocker(_specific_changed_connection);
         _specific_colors->clear();
     });
@@ -97,32 +97,27 @@ ColorPage::ColorPage(std::shared_ptr<Space::AnySpace> space, std::shared_ptr<Col
     }
 
     // Color wheel
-    Colors::Space::Type wheel_type;
+    _expander.set_visible(false);
     if (auto picker = Colors::Manager::get().findPicker(_space->getType())) {
-        wheel_type = picker->getWheelType();
-    } else {
-        std::cerr << "Couldn't get color picker for color space '" << _space->getName() << "'\n";
-    }
-
-    // there are only a few types of color wheel supported:
-    if (can_create_color_wheel(wheel_type)) {
-        _expander.property_expanded().signal_changed().connect([this, wheel_type]() {
-            auto on = _expander.property_expanded().get_value();
-            if (on && !_color_wheel) {
-                // create color wheel now
-                create_color_wheel(wheel_type, true);
-                _expander.set_child(_color_wheel->get_widget());
-            }
-            if (_color_wheel) {
-                if (on) {
-                    // update, wheel may be stale if it was hidden
+        auto wheel_type = picker->getWheelType();
+        // there are only a few types of color wheel supported:
+        if (can_create_color_wheel(wheel_type)) {
+            _expander.set_visible(true);
+            _expander.property_expanded().signal_changed().connect([this, wheel_type]() {
+                auto on = _expander.property_expanded().get_value();
+                if (on && !_color_wheel) {
+                    // create color wheel now
+                    create_color_wheel(wheel_type, true);
+                    _expander.set_child(_color_wheel->get_widget());
+                }
+                if (_color_wheel) {
+                    if (on) {
+                        // update, wheel may be stale if it was hidden
                     _color_wheel->set_color(_specific_colors->getAverage());
                 }
-            }
-        });
-    }
-    else {
-        _expander.set_visible(false);
+                }
+            });
+        }
     }
 }
 
