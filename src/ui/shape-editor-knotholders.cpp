@@ -2244,6 +2244,7 @@ TextKnotHolderEntityInlineSize::knot_set(Geom::Point const &p, Geom::Point const
     // Convert sodipodi:role="line" to '\n'.
     text->sodipodi_to_newline();
 
+    text->rebuildLayout();
     text->requestDisplayUpdate(SP_OBJECT_MODIFIED_FLAG);
     text->updateRepr();
 }
@@ -2658,6 +2659,7 @@ TextKnotHolderEntityShapePadding::knot_set(Geom::Point const &p, Geom::Point con
                 os << padding;
                 text->style->shape_padding.read(os.str().c_str());
 
+                text->rebuildLayout();
                 text->requestDisplayUpdate(SP_OBJECT_MODIFIED_FLAG);
                 text->updateRepr();
             }
@@ -2767,6 +2769,7 @@ TextKnotHolderEntityShapeInside::knot_set(Geom::Point const &p, Geom::Point cons
     double height = s[Geom::Y] - y;
     rectangle->setAttributeSvgDouble("width", width);
     rectangle->setAttributeSvgDouble("height", height);
+    text->rebuildLayout();
     text->requestDisplayUpdate(SP_OBJECT_MODIFIED_FLAG);
     text->updateRepr();
 }
