@@ -86,6 +86,7 @@ public:
 
 private:
     void _setContextPaints(FillStrokePaints const &context_paints) override;
+    static std::mutex _font_render_mutex;
 
 protected:
     ~DrawingText() override = default;

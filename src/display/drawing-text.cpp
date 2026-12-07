@@ -206,6 +206,8 @@ DrawingText::DrawingText(Drawing &drawing)
     _class_name = "DrawingText";
 }
 
+std::mutex DrawingText::_font_render_mutex;
+
 bool DrawingText::addComponent(std::shared_ptr<FontInstance> const &font, unsigned int glyph, Geom::Affine const &trans, float width, float ascent, float descent, float phase_length)
 {
     if (glyph == 0x0fffffff) {
@@ -678,6 +680,10 @@ unsigned DrawingText::_renderItem(DrawingContext &dc, RenderContext &rc, Geom::I
                 glyph.index = g->_glyph;
 
                 dc.setUnitFontMatrix();  // We do all scaling ourselves.
+
+                // `setFontFace()` and `showGlyphs()` are not thread safe.
+                // Use lock to serialize color-glyph rendering across all threads.
+                std::lock_guard<std::mutex> font_lock(_font_render_mutex);
                 dc.setFontFace(g->cairo_font_face);
                 if (has_fill) {
                     // Set foreground color if fill is solid.
