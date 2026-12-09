@@ -120,9 +120,13 @@ TextToolbar::TextToolbar(Glib::RefPtr<Gtk::Builder> const &builder)
     // Configure mode buttons
     int btn_index = 0;
     for (auto &item : children(get_widget<Gtk::Box>(builder, "mode_buttons_box"))) {
-        auto &btn = dynamic_cast<Gtk::ToggleButton &>(item);
-        _mode_buttons.push_back(&btn);
-        btn.signal_clicked().connect(sigc::bind(sigc::mem_fun(*this, &TextToolbar::mode_changed), btn_index++));
+        try {
+            auto &btn = dynamic_cast<Gtk::ToggleButton &>(item);
+            _mode_buttons.push_back(&btn);
+            btn.signal_clicked().connect(sigc::bind(sigc::mem_fun(*this, &TextToolbar::mode_changed), btn_index++));
+        } catch (std::bad_cast const &e) {
+            std::cerr << "TextToolbar::TextToolbar() exception: " << e.what() << std::endl;
+        }
     }
 
     // Shape in object and text on path are both one mode here
