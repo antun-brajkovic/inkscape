@@ -815,13 +815,7 @@ public:
     void cascade( const SPIBase* const parent ) override;
     void merge(   const SPIBase* const parent ) override;
 
-    std::shared_ptr<Inkscape::Colors::Space::AnySpace> const getInterpolationSpace() const {
-        // Load interpolation space late as icc aren't available on svg tag load.
-        if (!_color_space && _value) {
-            _read(_value->c_str());
-        }
-        return _color_space;
-    }
+    std::shared_ptr<Inkscape::Colors::Space::AnySpace> const getInterpolationSpace() const;
     void setInterpolationSpace(std::shared_ptr<Inkscape::Colors::Space::AnySpace> space)
     {
         _color_space = space;

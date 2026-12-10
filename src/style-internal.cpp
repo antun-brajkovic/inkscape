@@ -1630,6 +1630,17 @@ void SPIColorInterpolation::_read(Glib::ustring unquoted_str) const
     }
 }
 
+std::shared_ptr<Inkscape::Colors::Space::AnySpace> const SPIColorInterpolation::getInterpolationSpace() const
+{
+    static auto srgb = Colors::Manager::get().find(Colors::Space::Type::RGB);
+
+    // Load interpolation space late as icc aren't available on svg tag load.
+    if (!_color_space && _value) {
+        _read(_value->c_str());
+    }
+    return _color_space ? _color_space : srgb;
+}
+
 const Glib::ustring SPIColorInterpolation::get_value() const
 {
     if (_color_space) {
@@ -1643,6 +1654,7 @@ void SPIColorInterpolation::cascade(const SPIBase* const parent)
     if(auto p = dynamic_cast<const SPIColorInterpolation*>(parent)) {
         if(!set || inherit) {
             _color_space = p->_color_space;
+            _value = p->_value;
         }
     }
 }
@@ -1653,6 +1665,7 @@ void SPIColorInterpolation::merge(const SPIBase* const parent)
         set           = p->set;
         inherit       = p->inherit;
         _color_space  = p->_color_space;
+        _value        = p->_value;
     }
 }
 

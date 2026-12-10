@@ -83,23 +83,20 @@ sp_desktop_set_color(SPDesktop *desktop, Color const &color, bool is_relative, b
 
     // Objects must be split into their interpolation spaces so colors can be set
     // correctly into the objects in the right format and not all as one format.
-    std::vector<std::shared_ptr<Colors::Space::AnySpace>> spaces;
+    std::map<std::shared_ptr<Colors::Space::AnySpace>,ObjectSet> spaces;
 
     for (auto item : desktop->getSelection()->items()) {
         auto space = item->getColorSpace();
-        if (std::find(spaces.begin(), spaces.end(), space) == spaces.end()) {
-            spaces.emplace_back(space);
-        }
+            spaces[space].add(item);
     }
 
     // Write first seen space, this isn't the best decision possible.
     bool write_current = true;
 
-    for (auto space : spaces) {
+    for (auto& [space,objects] : spaces) {
         auto color_str = color.converted(space)->toString();
 
         // We could construct these in the loop above
-        ObjectSet objects;
 
         SPCSSAttr *css = sp_repr_css_attr_new();
         sp_repr_css_set_property_string(css, fill ? "fill" : "stroke", color_str);
