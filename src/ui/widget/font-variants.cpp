@@ -223,7 +223,6 @@ FontVariants::FontVariants () :
 {
 
   set_name ( "FontVariants" );
-  set_spacing(8);
 
   // Ligatures --------------------------
 
@@ -282,7 +281,6 @@ FontVariants::FontVariants () :
   _ligatures_grid.set_margin_start(15);
   _ligatures_grid.set_margin_end(15);
 
-  _ligatures_frame.set_expanded(true);
   _ligatures_frame.set_child( _ligatures_grid );
   UI::pack_start(*this, _ligatures_frame, UI::PackOptions::shrink);
 
@@ -313,7 +311,6 @@ FontVariants::FontVariants () :
   _position_grid.set_margin_start(15);
   _position_grid.set_margin_end(15);
 
-  _position_frame.set_expanded(true);
   _position_frame.set_child( _position_grid );
   UI::pack_start(*this, _position_frame, UI::PackOptions::shrink);
 
@@ -360,7 +357,6 @@ FontVariants::FontVariants () :
   _caps_grid.set_margin_start(15);
   _caps_grid.set_margin_end(15);
 
-  _caps_frame.set_expanded(true);
   _caps_frame.set_child( _caps_grid );
   UI::pack_start(*this, _caps_frame, UI::PackOptions::shrink);
 
@@ -435,7 +431,6 @@ FontVariants::FontVariants () :
   _numeric_grid.set_margin_start(15);
   _numeric_grid.set_margin_end(15);
 
-  _numeric_frame.set_expanded(true);
   _numeric_frame.set_child( _numeric_grid );
   UI::pack_start(*this, _numeric_frame, UI::PackOptions::shrink);
   
@@ -483,7 +478,6 @@ FontVariants::FontVariants () :
   _asian_grid.set_margin_start(15);
   _asian_grid.set_margin_end(15);
 
-  _asian_frame.set_expanded(true);
   _asian_frame.set_child( _asian_grid );
   UI::pack_start(*this, _asian_frame, UI::PackOptions::shrink);
 
@@ -522,7 +516,6 @@ FontVariants::FontVariants () :
   _feature_vbox.set_margin_start(15);
   _feature_vbox.set_margin_end(15);
 
-  _feature_frame.set_expanded(true);
   _feature_frame.set_child( _feature_vbox );
   UI::pack_start(*this, _feature_frame, UI::PackOptions::shrink);
 
