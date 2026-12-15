@@ -409,7 +409,7 @@ void FillAndStroke::_updateFromSelection()
                 _fill_switch->add_paint(item->getId(), style->fill.upcast(), (double)style->fill_opacity);
             }
             if (_stroke_switch) {
-                _fill_switch->add_space(space);
+                _stroke_switch->add_space(space);
                 _stroke_switch->add_paint(item->getId(), style->stroke.upcast(), (double)style->stroke_opacity);
             }
         }

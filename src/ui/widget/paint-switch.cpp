@@ -253,7 +253,9 @@ public:
     void fire_flat_color_changed() {
         if (_update.pending()) return;
 
-        _signal_color_changed.emit(_color->getAverage());
+        if (_color->size() > 1) {
+            _signal_color_changed.emit(_color->getAverage());
+        }
     }
     // get selected pattern/hatch
     SPPaintServer* get_paint() {

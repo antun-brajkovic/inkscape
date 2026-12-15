@@ -46,14 +46,11 @@ public:
 
     void update_color() {
         if (_color_set && !_color_set->isEmpty()) {
-            auto sp = _color_set->getSpaceConstraint();
-            for (auto &[_, color] : *_color_set) {
-                // This color set is bad
-                //std::cerr << " - " << (sp ? sp->getName() : "{no-constraint}") << ", " << color.toString() << "\n";
+            if (_color_set->size() > 0) {
+                auto color = _color_set->getAverage();
+                _preview.setRgba32(color.toRGBA());
+                if (_plate) { _plate->set_color(color); }
             }
-            auto color = _color_set->getAverage();
-            _preview.setRgba32(color.toRGBA());
-            if (_plate) { _plate->set_color(color); }
         }
     }
 
@@ -137,7 +134,11 @@ public:
     {
         if (_color_space != space) {
             _color_space = space;
-            set_picker_space(get_best_picker_space(space));
+            _picker_choice.set_sensitive((bool)_color_space);
+            if (auto picker_space = get_best_picker_space(space)) {
+                // This will call set_picker_space in the signal, do not block.
+                _picker_choice.set_active_by_id(picker_space->getId());
+            }
         }
     }
     void set_plate_type(PlateType plate) override;
@@ -184,6 +185,7 @@ public:
     sigc::signal<void (std::shared_ptr<Colors::Space::AnySpace> const &)> _color_space_changed;
     sigc::scoped_connection _tool_changed;
     sigc::scoped_connection _cms_space_changed;
+    sigc::scoped_connection _picker_choice_signal;
     std::unique_ptr<Preferences::PreferencesObserver> _prefs_observer;
 };
 
@@ -211,17 +213,24 @@ ColorPickerPanelImpl::ColorPickerPanelImpl(PlateType type, std::shared_ptr<Color
     // Important: add "regular" class to render non-symbolic color icons;
     // otherwise they will be rendered black&white
     _picker_choice.add_css_class("regular");
-    _picker_choice.signal_changed().connect([this](int id) {
-        auto space = Colors::Manager::get().findById(id);
-        if (!space && _document) {
-            space = _document->getDocumentCMS().getSpaceById(id);
-        }
-        if (space) {
-            if (_color_space) {
-                set_last_picker_space(_color_space, space);
+    _picker_choice.set_sensitive(false);
+    _picker_choice_signal = _picker_choice.signal_changed().connect([this](int id) {
+        if (id == -1) {
+            // Setup, ignore change signal
+        } else if (!_color_space) {
+            g_error("Tried to set picker space before color space is set");
+        } else {
+            auto picker_space = Colors::Manager::get().findById(id);
+            if (!picker_space && _document) {
+                picker_space = _document->getDocumentCMS().getSpaceById(id);
             }
-            set_picker_space(space);
-            _color_space_changed.emit(space);
+            if (picker_space) {
+                set_last_picker_space(_color_space, picker_space);
+                set_picker_space(picker_space);
+                _color_space_changed.emit(picker_space);
+            } else {
+                g_error("Couldn't find picker color space %d", id);
+            }
         }
     });
 
@@ -325,6 +334,8 @@ void ColorPickerPanelImpl::set_plate_type(PlateType plate) {
 
 void ColorPickerPanelImpl::rebuild_color_space_list()
 {
+    _picker_choice_signal.block();
+
     // We need to list color SPACES, not color PICKERS. A picker is the FORM that a color
     // space can use to select its components, and includes settings specifiic to all pickers
     // of that type. AND for all the internal SPACES there is one PICKER and visa versa.
@@ -353,6 +364,7 @@ void ColorPickerPanelImpl::rebuild_color_space_list()
     _prefs_observer = prefs->createObserver(Colors::Picker::prefPath(), [=, this](const Preferences::Entry& entry) {
         rebuild_color_space_list();
     });
+    _picker_choice_signal.unblock();
 }
 
 void ColorPickerPanelImpl::switch_page(std::shared_ptr<Colors::Space::AnySpace> const &space, PlateType plate_type) {
