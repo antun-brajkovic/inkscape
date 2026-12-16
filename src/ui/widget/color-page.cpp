@@ -43,9 +43,9 @@ ColorPage::ColorPage(std::shared_ptr<Space::AnySpace> space, std::shared_ptr<Col
 
     // Keep the selected colorset in-sync with the space specific colorset.
     _specific_changed_connection = _specific_colors->signal_changed.connect([this]() {
-        auto scoped = SignalBlocker{_selected_changed_connection};
+        auto scoped = SignalBlocker(_selected_changed_connection);
         for (auto &[id, color] : *_specific_colors) {
-            _selected_colors->set(id, color, false);
+            _selected_colors->set(id, color, true);
         }
     });
 
@@ -67,6 +67,7 @@ ColorPage::ColorPage(std::shared_ptr<Space::AnySpace> space, std::shared_ptr<Col
 
     // Control signals when widget isn't mapped (not visible to the user)
     signal_map().connect([this]() {
+        auto scoped = SignalBlocker(_specific_changed_connection);
         _specific_colors->setAll(*_selected_colors);
         _specific_changed_connection.unblock();
         _selected_changed_connection.unblock();

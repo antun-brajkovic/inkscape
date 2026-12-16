@@ -351,7 +351,7 @@ void FillAndStroke::_ConnectPaintSignals(UI::Widget::PaintSwitch *paint_switch, 
 void FillAndStroke::_updateFromSelection()
 {
     if (!getDesktop()) return;
-    auto scoped = _cms_space_dropdown.block();
+    [[maybe_unused]] auto scoped = _cms_space_dropdown.block();
 
     _ignore_updates = true;
 

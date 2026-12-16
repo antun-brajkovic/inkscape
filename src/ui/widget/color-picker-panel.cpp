@@ -303,6 +303,7 @@ void ColorPickerPanelImpl::set_desktop(SPDesktop* dekstop) {
 void ColorPickerPanelImpl::set_document(SPDocument* doc) {
     _document = doc;
     _cms_space_changed.disconnect();
+    _color_edit.setDocument(doc);
     if (_document) {
         _cms_space_changed = _document->getDocumentCMS().connectChanged([this]() {
             rebuild_color_space_list();
