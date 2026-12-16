@@ -13,8 +13,10 @@
 #include "colors/cms/system.h"
 #include "colors/document-cms.h"
 #include "colors/spaces/cms.h"
+#include "colors/manager.h"
 #include "document.h"
 #include "inkscape.h"
+#include "object/sp-root.h"
 #include "style.h"
 
 TEST(StyleInternalTest, testSPIDashArrayInequality)
@@ -101,6 +103,8 @@ protected:
         doc = SPDocument::createNewDoc(svg_objs_file.c_str());
 
         style = new SPStyle(doc.get());
+
+        srgb = Inkscape::Colors::Manager::get().find(Inkscape::Colors::Space::Type::RGB);
     }
 
     void TearDown() override {
@@ -109,6 +113,7 @@ protected:
 
     std::unique_ptr<SPDocument> doc;
     SPStyle* style;
+    std::shared_ptr<Inkscape::Colors::Space::AnySpace> srgb;
 };
 
 
@@ -146,6 +151,49 @@ TEST_F(SPIColorInterpolationTest, ReadsCustomDocumentProfile) {
 
     ASSERT_NE(space_rcm, nullptr) << "Interpolation space is null!";
     EXPECT_EQ(space_rcm->getSvgName(), "cmyk-rcm");
+}
+
+TEST_F(SPIColorInterpolationTest, ReadsNullDocumentProfile) {
+
+    doc->getDocumentCMS().setDocumentColorSpace(nullptr);
+    EXPECT_EQ(doc->getDocumentCMS().getDocumentColorSpace(),srgb);
+
+    auto space_null = doc->getRoot()->style->color_interpolation.get_value();
+    EXPECT_EQ(space_null, "");
+
+    // test if objects reflect the change
+    SPObject *obj = doc->getObjectById("red");
+    ASSERT_TRUE(obj) << "red rect not found in test svg";
+    auto red_rect_ci = obj->style->color_interpolation.getInterpolationSpace();
+    EXPECT_EQ(red_rect_ci,srgb);
+
+}
+
+TEST_F(SPIColorInterpolationTest, ReadsObjectsColorSpace){
+    std::string svg_objs_file = INKSCAPE_TESTS_DIR "/data/colors/cmyk-icc.svg";
+    auto doc = SPDocument::createNewDoc(svg_objs_file.c_str());
+
+    // reading ci for object that doesn't have it set 
+    SPObject *obj = doc->getObjectById("rect1-3-3");
+    ASSERT_TRUE(obj) << "rect1-3-3 not found in test svg";
+    auto rect133_ci = obj->style->color_interpolation.getInterpolationSpace();
+    EXPECT_EQ(rect133_ci,srgb);
+
+    // reading ci for object that doesn't have it set but inherits from parent
+    obj = doc->getObjectById("rect1-5");
+    ASSERT_TRUE(obj) << "rect1-5 not found in test svg";
+    auto rect15_ci = obj->style->color_interpolation.getInterpolationSpace();
+    ASSERT_TRUE(rect15_ci) << "rect1-5 should inherit a color space from its parent";
+    EXPECT_EQ(rect15_ci->getSvgName(),"Artifex-CMYK-SWOP-Profile");
+
+
+    // reading not-a-real-profile CI 
+    obj = doc->getObjectById("rect1-3");
+    ASSERT_TRUE(obj) << "rect1-3 not found in test svg";
+    auto rect13_ci = obj->style->color_interpolation.getInterpolationSpace();
+    EXPECT_EQ(rect13_ci,srgb);
+    EXPECT_EQ(obj->style->color_interpolation.get_value(),"not-a-real-profile");
+
 }
 
 /*

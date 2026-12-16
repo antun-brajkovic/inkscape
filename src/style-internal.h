@@ -811,17 +811,12 @@ public:
     void clear() override {
         SPIBase::clear();
         _color_space.reset();
+        _value.reset();
     }
     void cascade( const SPIBase* const parent ) override;
     void merge(   const SPIBase* const parent ) override;
 
     std::shared_ptr<Inkscape::Colors::Space::AnySpace> const getInterpolationSpace() const;
-    void setInterpolationSpace(std::shared_ptr<Inkscape::Colors::Space::AnySpace> space)
-    {
-        _color_space = space;
-        _value.reset();
-    }
-
     bool canHaveCMS() const;
     Inkscape::Colors::DocumentCMS const &getCMS() const;
 private:
