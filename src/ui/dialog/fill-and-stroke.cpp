@@ -488,10 +488,7 @@ void FillAndStroke::documentReplaced()
         rebuild_color_space_list();
         _cms_space_dropdown = _colorspace_selector->signal_changed().connect([this](int id) {
             if (auto document = getDocument()) {
-                auto space = Colors::Manager::get().findById(id);
-                if (!space) {
-                    space = document->getDocumentCMS().getSpaceById(id);
-                }
+                auto space = document->getDocumentCMS().getSpaceById(id);
                 for (auto&& item : getDesktop()->getSelection()->items_vector()) {
                     item->setColorSpace(space);
                 }

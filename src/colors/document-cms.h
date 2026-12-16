@@ -73,7 +73,6 @@ public:
 
     std::shared_ptr<Space::CMS> getSpaceByName(std::string const &name) const;
     std::shared_ptr<Space::CMS> getSpaceByProfileId(std::string const &id, RenderingIntent intent) const;
-    std::shared_ptr<Space::CMS> getSpaceById(int id) const;
 
     ColorProfile *getColorProfileForSpace(std::string const &name) const;
     ColorProfile *getColorProfileForSpace(std::shared_ptr<Space::CMS> space) const;
@@ -82,6 +81,7 @@ public:
     std::vector<ColorProfile *> getObjects() const;
 
     std::shared_ptr<Space::AnySpace> findSvgColorSpace(std::string const &input) const;
+    std::shared_ptr<Space::AnySpace> getSpaceById(int id) const;
 
     std::shared_ptr<Space::AnySpace> getDocumentColorSpace() const;
     bool setDocumentColorSpace(std::shared_ptr<Space::AnySpace> const &space);

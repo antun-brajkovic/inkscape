@@ -392,14 +392,14 @@ std::shared_ptr<Space::CMS> DocumentCMS::getSpaceByProfileId(std::string const &
  *
  * @arg id - The unique id of the color space from space->getId()
  */
-std::shared_ptr<Space::CMS> DocumentCMS::getSpaceById(int id) const
+std::shared_ptr<Space::AnySpace> DocumentCMS::getSpaceById(int id) const
 {
     for (auto &link : _links) {
         if (link->space && link->space->getId() == id) {
             return link->space;
         }
     }
-    return nullptr;
+    return Manager::get().findById(id);
 }
 
 /**

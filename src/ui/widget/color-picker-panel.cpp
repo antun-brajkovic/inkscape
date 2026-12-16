@@ -215,16 +215,14 @@ ColorPickerPanelImpl::ColorPickerPanelImpl(PlateType type, std::shared_ptr<Color
     _picker_choice.add_css_class("regular");
     _picker_choice.set_sensitive(false);
     _picker_choice_signal = _picker_choice.signal_changed().connect([this](int id) {
+        _picker_choice_signal.block();
         if (id == -1) {
             // Setup, ignore change signal
         } else if (!_color_space) {
             g_error("Tried to set picker space before color space is set");
         } else {
-            auto picker_space = Colors::Manager::get().findById(id);
-            if (!picker_space && _document) {
-                picker_space = _document->getDocumentCMS().getSpaceById(id);
-            }
-            if (picker_space) {
+            if (auto picker_space = (_document ? _document->getDocumentCMS().getSpaceById(id)
+                                               : Colors::Manager::get().findById(id))) {
                 set_last_picker_space(_color_space, picker_space);
                 set_picker_space(picker_space);
                 _color_space_changed.emit(picker_space);
@@ -232,6 +230,7 @@ ColorPickerPanelImpl::ColorPickerPanelImpl(PlateType type, std::shared_ptr<Color
                 g_error("Couldn't find picker color space %d", id);
             }
         }
+        _picker_choice_signal.unblock();
     });
 
     // color picker button
@@ -336,6 +335,9 @@ void ColorPickerPanelImpl::rebuild_color_space_list()
 {
     _picker_choice_signal.block();
 
+    auto previous = _picker_choice.get_active_row_id();
+    bool set_previous = false;
+
     // We need to list color SPACES, not color PICKERS. A picker is the FORM that a color
     // space can use to select its components, and includes settings specifiic to all pickers
     // of that type. AND for all the internal SPACES there is one PICKER and visa versa.
@@ -349,21 +351,31 @@ void ColorPickerPanelImpl::rebuild_color_space_list()
         if (prefs->getBool(picker->getPrefPath("visible"), true)) {
             if (auto space = Manager::get().find(picker->getType())) {
                 _picker_choice.add_row(picker->getIconName(), _(picker->getName().c_str()), space->getId());
+                set_previous = set_previous || space->getId() == previous;
             } else if (picker->getType() == Colors::Space::Type::CMS && _document) {
                 auto cms_spaces = _document->getDocumentCMS().getSpaces();
                 if (!cms_spaces.empty()) {
                     _picker_choice.add_separator();
                     for (auto&& cms : cms_spaces) {
                         _picker_choice.add_row(cms->getIcon(), _(cms->getShortName().c_str()), cms->getId());
+                        set_previous = set_previous || cms->getId() == previous;
                     }
                 }
             }
         }
     }
-    // This is a broad prefs watcher, but it shouldn't change too often and isn't expensive.
     _prefs_observer = prefs->createObserver(Colors::Picker::prefPath(), [=, this](const Preferences::Entry& entry) {
-        rebuild_color_space_list();
+        if (entry.getEntryName() == "visible") {
+            // Rebuild on visible toggles, but not for anything else
+            rebuild_color_space_list();
+        }
     });
+
+    // Put the color space back the way it was by selecting the right id.
+    if (set_previous) {
+        _picker_choice.set_active_by_id(previous);
+    }
+
     _picker_choice_signal.unblock();
 }
 
