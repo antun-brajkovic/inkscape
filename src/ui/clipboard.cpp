@@ -24,9 +24,12 @@
 #include <glibmm/main.h>
 #include <glibmm/miscutils.h>
 #include <2geom/path-sink.h>
+#include <gtkmm/alertdialog.h>
 
+#include "actions/actions-tools.h"
 #include "context-fns.h"
 #include "desktop-style.h"
+#include "inkscape-window.h"
 #include "path/path-curve.h"
 #include "extension/db.h" // extension database
 #include "extension/input.h"
@@ -201,7 +204,7 @@ private:
     Inkscape::XML::Node *_copyIgnoreDup(Inkscape::XML::Node *, Inkscape::XML::Document *, Inkscape::XML::Node *);
 
     bool _pasteImage(SPDocument *doc);
-    bool _pasteText(SPDesktop *desktop);
+    bool _pasteText(SPDesktop *desktop, bool as_color = false);
     bool _pasteNodes(SPDesktop *desktop, SPDocument *clipdoc, bool in_place, bool on_page);
     void _applyPathEffect(SPItem *, char const *);
     void _retrieveClipboard(Glib::ustring = "");
@@ -509,24 +512,50 @@ bool ClipboardManagerImpl::paste(SPDesktop *desktop, bool in_place, bool on_page
     // TODO: Handle x-special/gnome-copied-files and text/uri-list to support pasting files
 
     // if there is an image on the clipboard, paste it
-    if (!on_page && target == CLIPBOARD_GDK_PIXBUF_TARGET) {
+    if (target == CLIPBOARD_GDK_PIXBUF_TARGET) {
         return _pasteImage(desktop->doc());
     }
-    if (!on_page && target == CLIPBOARD_TEXT_TARGET) {
-        // It was text, and we did paste it. If not, continue on.
-        if (_pasteText(desktop)) {
-            return true;
-        }
-        // If the clipboard contains text/plain, but is an svg document
-        // then we'll try and detect it and then paste it if possible.
-    }
 
-    _retrieveClipboard(target);
+    // dialog for SVG paste confirmation
+    auto confirm_paste_as_object = [&]() -> int {
+        auto dialog = Gtk::AlertDialog::create(_("Clipboard Contains Valid SVG Data"));
+        dialog->set_detail(_("The clipboard contains valid SVG data. Paste it as text or as an object?"));
+        dialog->set_buttons({_("Paste as Text"), _("Paste as Object")});
+        dialog->set_default_button(1);
+
+        auto window = dynamic_cast<Gtk::Window *>(desktop->getInkscapeWindow());
+        bool done = false;
+        int ret = -1;
+        dialog->choose(*window, [&](Glib::RefPtr<Gio::AsyncResult> &result) {
+            done = true;
+            try {
+                 ret = dialog->choose_finish(result);
+            } catch (Glib::Error const &) {
+            }
+        });
+        auto main_ctx = Glib::MainContext::get_default();
+        while(!done) main_ctx->iteration(true); // make dialog blocking
+        return ret;
+    };
+
+    _retrieveClipboard(target); // fills _clipboardSPDoc
     auto &tempdoc = _clipboardSPDoc;
-    if (!tempdoc) {
-        if (target == CLIPBOARD_TEXT_TARGET) {
-            _userWarn(desktop, _("Can't paste text outside of the text tool."));
+    if (tempdoc && target == CLIPBOARD_TEXT_TARGET) {
+        // clipboard contains valid SVG as text data
+        switch (confirm_paste_as_object()) {
+        case 0:
+            return _pasteText(desktop);
+            break;
+        case 1:
+            break;
+        default:
             return false;
+            break;
+        }
+    } else if (!tempdoc) {
+        // the clipboard contains either plain text or nothing
+        if (target == CLIPBOARD_TEXT_TARGET) {
+            return _pasteText(desktop);
         } else {
             _userWarn(desktop, _("Nothing on the clipboard."));
             return false;
@@ -786,6 +815,8 @@ bool ClipboardManagerImpl::pasteStyle(ObjectSet *set)
         if (_text_style) {
             _cleanStyle(_text_style);
             sp_desktop_set_style(set, set->desktop(), _text_style);
+            return true;
+        } else if (_pasteText(set->desktop(), true)) {
             return true;
         } else {
             _userWarn(set->desktop(), _("No style on the clipboard."));
@@ -1538,7 +1569,7 @@ bool ClipboardManagerImpl::_pasteImage(SPDocument *doc)
 /**
  * Paste text into the selected text object or create a new one to hold it.
  */
-bool ClipboardManagerImpl::_pasteText(SPDesktop *desktop)
+bool ClipboardManagerImpl::_pasteText(SPDesktop *desktop, bool as_color)
 {
     if (!desktop) {
         return false;
@@ -1548,7 +1579,7 @@ bool ClipboardManagerImpl::_pasteText(SPDesktop *desktop)
     _clipboard->read_text_async([&] (auto &res) { result = res; });
     pump_until([&] { return result; });
 
-    // Parse the clipboard text as if it was a color string.
+    // Parse the clipboard text
     Glib::ustring clip_text;
     try {
         clip_text = _clipboard->read_text_finish(result);
@@ -1557,14 +1588,8 @@ bool ClipboardManagerImpl::_pasteText(SPDesktop *desktop)
         return false;
     }
 
-    // retrieve text data
-    // if the text editing tool is active, paste the text into the active text object
-    if (auto text_tool = dynamic_cast<Tools::TextTool *>(desktop->getTool())) {
-        return text_tool->pasteInline(clip_text);
-    }
-
-    if (clip_text.length() < 30) {
-        // Zero makes it impossible to paste a 100% transparent black, but it's useful.
+    // attempt to paste as color
+    if (as_color) {
         if (auto color = Colors::Color::parse(clip_text)) {
             auto color_css = sp_repr_css_attr_new();
             sp_repr_css_set_property_string(color_css, "fill", color->toString(false));
@@ -1572,9 +1597,17 @@ bool ClipboardManagerImpl::_pasteText(SPDesktop *desktop)
             sp_desktop_set_style(desktop, color_css);
             sp_repr_css_attr_unref(color_css);
             return true;
+        } else {
+            return false;
         }
     }
 
+    // retrieve text data
+    // switch to the text tool and paste the text
+    set_active_tool(desktop, "Text");
+    return dynamic_cast<Tools::TextTool *>(desktop->getTool())->paste(clip_text);
+
+    // shouldn't reach here
     return false;
 }
 
@@ -1906,13 +1939,6 @@ Glib::ustring ClipboardManagerImpl::_getBestTarget(SPDesktop *desktop)
 
     if constexpr (DEBUG_CLIPBOARD) {
         std::cout << "_getBestTarget(): Clipboard formats: " << formats->to_string() << std::endl;
-    }
-
-    // Prioritise text when the text tool is active
-    if (desktop && dynamic_cast<Inkscape::UI::Tools::TextTool *>(desktop->getTool())) {
-        if (formats->contain_mime_type("text/plain") || formats->contain_mime_type("text/plain;charset=utf-8")) {
-            return CLIPBOARD_TEXT_TARGET;
-        }
     }
 
     for (auto tgt : preferred_targets) {
