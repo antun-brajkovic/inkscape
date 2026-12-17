@@ -1358,85 +1358,82 @@ bool TextTool::root_handler(CanvasEvent const &event)
 /**
  * Attempts to paste system clipboard into the currently edited text, returns true on success
  */
-bool TextTool::pasteInline(Glib::ustring const clip_text)
+bool TextTool::paste(Glib::ustring const clip_text)
 {
-    if (text || nascent_object) {
-        // There is an active text object, or a new object was just created.
+    if (!clip_text.empty()) {
 
-        if (!clip_text.empty()) {
-
-            bool is_svg2 = false;
-            auto const textitem = cast<SPText>(text);
-            if (textitem) {
-                is_svg2 = textitem->has_shape_inside() /*|| textitem->has_inline_size()*/; // Do now since hiding messes this up.
-                textitem->hide_shape_inside();
-            }
-
-            auto const flowtext = cast<SPFlowtext>(text);
-            if (flowtext) {
-                flowtext->fix_overflow_flowregion(false);
-            }
-
-            // Fix for 244940
-            // The XML standard defines the following as valid characters
-            // (Extensible Markup Language (XML) 1.0 (Fourth Edition) paragraph 2.2)
-            // char ::=     #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]
-            // Since what comes in off the paste buffer will go right into XML, clean
-            // the text here.
-            auto txt = clip_text;
-
-            for (auto itr = txt.begin(); itr != txt.end(); ) {
-                auto const paste_string_uchar = *itr;
-
-                // Make sure we don't have a control character. We should really check
-                // for the whole range above... Add the rest of the invalid cases from
-                // above if we find additional issues
-                if (paste_string_uchar >= 0x00000020 ||
-                    paste_string_uchar == 0x00000009 ||
-                    paste_string_uchar == 0x0000000A ||
-                    paste_string_uchar == 0x0000000D)
-                {
-                    ++itr;
-                } else {
-                    itr = txt.erase(itr);
-                }
-            }
-
-            if (!text) { // create text if none (i.e. if nascent_object)
-                _setupText();
-                nascent_object = false; // we don't need it anymore, having created a real <text>
-            }
-
-            // using indices is slow in ustrings. Whatever.
-            Glib::ustring::size_type begin = 0;
-            while (true) {
-                auto const end = txt.find('\n', begin);
-
-                if (end == Glib::ustring::npos || is_svg2) {
-                    // Paste everything
-                    if (begin != txt.length()) {
-                        text_sel_start = text_sel_end = sp_te_replace(text, text_sel_start, text_sel_end, txt.substr(begin).c_str());
-                    }
-                    break;
-                }
-
-                // Paste up to new line, add line, repeat.
-                text_sel_start = text_sel_end = sp_te_replace(text, text_sel_start, text_sel_end, txt.substr(begin, end - begin).c_str());
-                text_sel_start = text_sel_end = sp_te_insert_line(text, text_sel_start);
-                begin = end + 1;
-            }
-            if (textitem) {
-                textitem->show_shape_inside();
-            }
-            if (flowtext) {
-                flowtext->fix_overflow_flowregion(true);
-            }
-            DocumentUndo::done(_desktop->getDocument(), RC_("Undo", "Paste text"), INKSCAPE_ICON("draw-text"));
-
-            return true;
+        bool is_svg2 = false;
+        auto const textitem = cast<SPText>(text);
+        if (textitem) {
+            is_svg2 = textitem->has_shape_inside() /*|| textitem->has_inline_size()*/; // Do now since hiding messes this up.
+            textitem->hide_shape_inside();
         }
 
-    } // FIXME: else create and select a new object under cursor!
+        auto const flowtext = cast<SPFlowtext>(text);
+        if (flowtext) {
+            flowtext->fix_overflow_flowregion(false);
+        }
+
+        // Fix for 244940
+        // The XML standard defines the following as valid characters
+        // (Extensible Markup Language (XML) 1.0 (Fourth Edition) paragraph 2.2)
+        // char ::=     #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]
+        // Since what comes in off the paste buffer will go right into XML, clean
+        // the text here.
+        auto txt = clip_text;
+
+        for (auto itr = txt.begin(); itr != txt.end(); ) {
+            auto const paste_string_uchar = *itr;
+
+            // Make sure we don't have a control character. We should really check
+            // for the whole range above... Add the rest of the invalid cases from
+            // above if we find additional issues
+            if (paste_string_uchar >= 0x00000020 ||
+                paste_string_uchar == 0x00000009 ||
+                paste_string_uchar == 0x0000000A ||
+                paste_string_uchar == 0x0000000D)
+            {
+                ++itr;
+            } else {
+                itr = txt.erase(itr);
+            }
+        }
+
+        if (!text) { // create text if none
+            // set location to current cursor location if the event handler hasn't set it yet
+            if (!nascent_object) pdoc = _desktop->dt2doc(_desktop->point());
+            _setupText();
+            nascent_object = false; // we don't need it anymore, having created a real <text>
+        }
+
+        // using indices is slow in ustrings. Whatever.
+        Glib::ustring::size_type begin = 0;
+        while (true) {
+            auto const end = txt.find('\n', begin);
+
+            if (end == Glib::ustring::npos || is_svg2) {
+                // Paste everything
+                if (begin != txt.length()) {
+                    text_sel_start = text_sel_end = sp_te_replace(text, text_sel_start, text_sel_end, txt.substr(begin).c_str());
+                }
+                break;
+            }
+
+            // Paste up to new line, add line, repeat.
+            text_sel_start = text_sel_end = sp_te_replace(text, text_sel_start, text_sel_end, txt.substr(begin, end - begin).c_str());
+            text_sel_start = text_sel_end = sp_te_insert_line(text, text_sel_start);
+            begin = end + 1;
+        }
+        if (textitem) {
+            textitem->show_shape_inside();
+        }
+        if (flowtext) {
+            flowtext->fix_overflow_flowregion(true);
+        }
+        DocumentUndo::done(_desktop->getDocument(), RC_("Undo", "Paste text"), INKSCAPE_ICON("draw-text"));
+
+        return true;
+    }
 
     return false;
 }
