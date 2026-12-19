@@ -462,7 +462,7 @@ void TextToolbar::fontfamily_value_changed()
     // unfreeze
     _freeze = false;
 
-    fontlister->add_document_fonts_at_top(_desktop->getDocument());
+    // fontlister->add_document_fonts_at_top(_desktop->getDocument());
 
     if constexpr (DEBUG_TEXT) {
         std::cout << "sp_text_toolbox_fontfamily_changes: exit"  << std::endl;
@@ -2053,7 +2053,7 @@ void TextToolbar::on_reset_button_pressed()
     font_lister->init_default_styles();
 
     auto document = _desktop->getDocument();
-    font_lister->add_document_fonts_at_top(document);
+    // font_lister->add_document_fonts_at_top(document);
 }
 
 void TextToolbar::_cursorMoved(Tools::TextTool* tc)

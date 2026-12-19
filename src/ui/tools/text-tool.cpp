@@ -1554,15 +1554,6 @@ bool TextTool::_styleSet(SPCSSAttr const *css)
 
     sp_te_apply_style(text, text_sel_start, text_sel_end, css);
 
-    // This is a bandaid fix... whenever a style is changed it might cause the text layout to
-    // change which requires rewriting the 'x' and 'y' attributes of the tpsans for Inkscape
-    // multi-line text (with sodipodi:role="line"). We need to rewrite the repr after this is
-    // done. rebuldLayout() will be called a second time unnecessarily.
-    if (auto sptext = cast<SPText>(text)) {
-        sptext->rebuildLayout();
-        sptext->updateRepr();
-    }
-
     DocumentUndo::done(_desktop->getDocument(), RC_("Undo", "Set text style"), INKSCAPE_ICON("draw-text"));
     _updateCursor();
     _updateTextSelection();
