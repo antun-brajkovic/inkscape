@@ -213,8 +213,7 @@ public:
         // TODO: Clear others when they support multiple-styles
         _selected_modes.clear();
     }
-    void add_space(std::shared_ptr<Colors::Space::AnySpace> const &space) override;
-    void add_paint(std::string const &id, const SPIPaint *paint, double opacity) override;
+    void add_paint(std::shared_ptr<Colors::Space::AnySpace> const &space, std::string const &id, const SPIPaint *paint, double opacity) override;
     void show_best_mode() override;
 
     // internal handler for buttons switching paint mode
@@ -651,9 +650,14 @@ void PaintSwitchImpl::show_best_picker()
     }
 }
 
-void PaintSwitchImpl::add_paint(std::string const &id, const SPIPaint *paint, double opacity)
+void PaintSwitchImpl::add_paint(std::shared_ptr<Colors::Space::AnySpace> const &space, std::string const &id, const SPIPaint *paint, double opacity)
 {
     auto scoped(_update.block());
+
+    // Record use of space in this paint switcher
+    if (space && std::find(_spaces.begin(), _spaces.end(), space) == _spaces.end()) {
+        _spaces.emplace_back(space);
+    }
 
     /*
      * TODO: The future of the paint switch involves taking account of multiple paints
@@ -672,7 +676,13 @@ void PaintSwitchImpl::add_paint(std::string const &id, const SPIPaint *paint, do
             _selected_modes[PaintMode::Derived]++;
         }
     } else if (paint->isColor()) {
-        _color->set(id, paint->getColor().withOpacity(opacity));
+        auto color = paint->getColor().withOpacity(opacity);
+        // When a color is formatted in the svg in one space, but the interpolation space
+        // is in a different color space we convert to the interpolation space.
+        if (color.getSpace() != space) {
+            color.convert(space);
+        }
+        _color->set(id, color);
         _selected_modes[PaintMode::Solid]++;
     } else if (auto server = paint->isPaintserver() ? paint->href->getObject() : nullptr) {
         if (is<SPGradient>(server) && cast<SPGradient>(server)->getVector()->isSwatch()) {
@@ -699,13 +709,6 @@ void PaintSwitchImpl::add_paint(std::string const &id, const SPIPaint *paint, do
         }
     } else {
         std::cerr << "Unknown paint type for objects\n";
-    }
-}
-
-void PaintSwitchImpl::add_space(std::shared_ptr<Colors::Space::AnySpace> const &space)
-{
-    if (std::find(_spaces.begin(), _spaces.end(), space) == _spaces.end()) {
-        _spaces.emplace_back(space);
     }
 }
 

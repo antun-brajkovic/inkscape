@@ -618,7 +618,7 @@ void PaintAttribute::PaintStrip::set_paint(const SPIPaint& paint, double opacity
     auto scoped(_update->block());
 
     _switch->clear_paints();
-    _switch->add_paint("", &paint, opacity);
+    _switch->add_paint({}, "", &paint, opacity);
     _switch->set_fill_rule(fill_rule);
     _switch->show_best_mode();
 }

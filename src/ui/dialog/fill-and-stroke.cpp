@@ -405,12 +405,10 @@ void FillAndStroke::_updateFromSelection()
             if (_fill_switch) {
                 using Rule = Inkscape::UI::Widget::FillRule;
                 _fill_switch->set_fill_rule(style->fill_rule.computed == SP_WIND_RULE_NONZERO ? Rule::NonZero : Rule::EvenOdd);
-                _fill_switch->add_space(space);
-                _fill_switch->add_paint(item->getId(), style->fill.upcast(), (double)style->fill_opacity);
+                _fill_switch->add_paint(space, item->getId(), style->fill.upcast(), (double)style->fill_opacity);
             }
             if (_stroke_switch) {
-                _stroke_switch->add_space(space);
-                _stroke_switch->add_paint(item->getId(), style->stroke.upcast(), (double)style->stroke_opacity);
+                _stroke_switch->add_paint(space, item->getId(), style->stroke.upcast(), (double)style->stroke_opacity);
             }
         }
     }
