@@ -13,6 +13,7 @@
 #include "generic/text-entry.h"
 #include "style/paint-order.h"
 #include "ui/widget/font-size-selector.h"
+#include "ui/widget/generic/snapshot-widget.h"
 
 namespace Inkscape::UI::Widget {
 
@@ -23,6 +24,7 @@ void register_all()
     TextEntry::register_type();
     TabStrip::register_type();
     ReorderableStack::register_type();
+    SnapshotWidget::register_type();
 
     // Specific widgets
     FontSizeSelector::register_type();
