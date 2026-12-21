@@ -20,6 +20,7 @@
 namespace Inkscape::Colors {
 namespace Space {
 class AnySpace;
+class CMS;
 } // namespace Space
 
 class ColorError : public std::exception

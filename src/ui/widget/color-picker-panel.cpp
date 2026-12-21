@@ -46,11 +46,9 @@ public:
 
     void update_color() {
         if (_color_set && !_color_set->isEmpty()) {
-            if (_color_set->size() > 0) {
-                auto color = _color_set->getAverage();
-                _preview.setRgba32(color.toRGBA());
-                if (_plate) { _plate->set_color(color); }
-            }
+            auto color = _color_set->getAverage();
+            _preview.setRgba32(color.toRGBA());
+            if (_plate) { _plate->set_color(color); }
         }
     }
 

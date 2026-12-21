@@ -252,7 +252,7 @@ public:
     void fire_flat_color_changed() {
         if (_update.pending()) return;
 
-        if (_color->size() > 1) {
+        if (!_color->isEmpty()) {
             _signal_color_changed.emit(_color->getAverage());
         }
     }

@@ -80,6 +80,9 @@ public:
 
     std::vector<std::shared_ptr<Picker>> const &pickers() { return _pickers; }
     std::shared_ptr<Picker> findPicker(Space::Type type) const;
+
+    bool parse(std::string const &input, bool forgiving,
+               Space::Type &type, std::string &cms, std::vector<double> &values, std::vector<double> &fallback) const;
 protected:
     Manager();
     ~Manager() = default;

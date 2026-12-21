@@ -211,6 +211,8 @@ TEST_F(ColorDocumentCMSObjsTest, fallbackColor)
     EXPECT_EQ(color.toString(), "#0080ff icc-color(missing-profile, 1, 2, 3)");
     EXPECT_EQ(color.toRGBA(), 0x0080ff80);
     EXPECT_EQ(color.toRGBA(0.5), 0x0080ff40);
+
+    EXPECT_FALSE(tr.parse("#0080ff icc-color(missing-profile2, 1, 2, 3)", true, false));
 }
 
 TEST_F(ColorDocumentCMSObjsTest, cmsParsingCMYK1)

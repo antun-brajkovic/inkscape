@@ -125,39 +125,53 @@ DocumentCMS::~DocumentCMS()
 /**
  * Create an optional color, like Color::parse but with the document's cms spaces.
  */
-std::optional<Color> DocumentCMS::parse(char const *value) const
+std::optional<Color> DocumentCMS::parse(char const *value, bool forgiving, bool bad_cms) const
 {
     if (!value)
         return {};
-    return parse(std::string(value));
+    return parse(std::string(value), forgiving, bad_cms);
 }
 
 /**
  * Create an optional color, like Color::parse, but match to document cms profiles where needed.
+ *
+ * @arg value     - The string value to parse.
+ * @arg forgiving - Forgive bad input, usually from user inputs.
+ * @arg bad_cms   - Forgive missing cms spaces, usually from svg inputs.
  */
-std::optional<Color> DocumentCMS::parse(std::string const &value) const
+std::optional<Color> DocumentCMS::parse(std::string const &value, bool forgiving, bool bad_cms) const
 {
     Space::Type space_type;
     std::string cms_name;
     std::vector<double> values;
     std::vector<double> fallback;
-    if (Parsers::get().parse(value, space_type, cms_name, values, fallback)) {
+    if (Manager::get().parse(value, forgiving, space_type, cms_name, values, fallback)) {
         if (cms_name.empty())
             return Color::ifValid(space_type, std::move(values));
 
         // Find a space or construct an anonymous one so we don't lose data.
+        std::shared_ptr<Space::CMS> space;
         if (!_spaces_by_name.contains(cms_name)) {
-            _spaces_by_name[cms_name] = std::make_shared<Space::CMS>(cms_name, values.size());
-        }
-        auto space = _spaces_by_name.find(cms_name)->second;
-
-        if (!space->hasValidCmsProfile()) {
-            for (int i = 2; i >= 0; i--) {
-                // Assume RGB fallback data if three doubles. Else black.
-                values.insert(values.begin(), fallback.size() == 3 ? fallback[i] : 0.0);
+            if (!bad_cms) {
+                return {}; // Couldn't be parsed
             }
+            if (!_bad_spaces_cache.contains(cms_name)) {
+                space = std::make_shared<Space::CMS>(cms_name, values.size());
+                _bad_spaces_cache[cms_name] = space;
+            }
+        } else {
+            space = _spaces_by_name.find(cms_name)->second;
         }
-        return Color(std::move(space), std::move(values));
+
+        if (space) {
+            if (!space->hasValidCmsProfile()) {
+                for (int i = 2; i >= 0; i--) {
+                    // Assume RGB fallback data if three doubles. Else black.
+                    values.insert(values.begin(), fallback.size() == 3 ? fallback[i] : 0.0);
+                }
+            }
+            return Color(std::move(space), std::move(values));
+        }
     }
     // Couldn't be parsed as a color at all
     return {};
@@ -221,6 +235,10 @@ std::shared_ptr<Space::CMS> DocumentCMS::addProfile(std::shared_ptr<CMS::Profile
                                                     RenderingIntent intent)
 {
     // The name from the color-profile xml element overrides any internal name
+    
+    // TODO: At this place it would be possible to recycle the space in _bad_space_cache
+    // and re-attach this cms profile to a defunct color. Thus recovering data in a broken
+    // svg. This feature is left to a future developer.
     auto space = std::make_shared<Space::CMS>(profile, name);
 
     name = space->getName();

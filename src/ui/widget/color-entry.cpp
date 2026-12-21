@@ -53,7 +53,7 @@ void ColorEntry::on_changed()
     }
 
     auto text = get_text();
-    auto new_color = Colors::Color::parse(text, true);
+    auto new_color = _doc ? _doc->getDocumentCMS().parse(text, true, false) : Colors::Color::parse(text, true);
 
     _updating_color = true;
     if (new_color) {

@@ -73,13 +73,18 @@ static bool isTextualItem(SPObject const *obj)
  * Set color on selection on desktop.
  */
 void
-sp_desktop_set_color(SPDesktop *desktop, Color const &color, bool is_relative, bool fill)
+sp_desktop_set_color(SPDesktop *desktop, Color color, bool is_relative, bool fill)
 {
     /// \todo relative color setting
     if (is_relative) {
         g_warning("FIXME: relative color setting not yet implemented");
         return;
     }
+
+    // Color is stored as two parts e.g. fill/fill-opacity, if you want to store
+    // the color as a single attribute you must not steal the opacity and check
+    // the output is not an icc-color as this doesn't support internal opacity.
+    double opacity = color.stealOpacity();
 
     // Objects must be split into their interpolation spaces so colors can be set
     // correctly into the objects in the right format and not all as one format.
@@ -93,14 +98,14 @@ sp_desktop_set_color(SPDesktop *desktop, Color const &color, bool is_relative, b
     // Write first seen space, this isn't the best decision possible.
     bool write_current = true;
 
-    for (auto& [space,objects] : spaces) {
+    for (auto& [space, objects] : spaces) {
         auto color_str = color.converted(space)->toString();
 
         // We could construct these in the loop above
 
         SPCSSAttr *css = sp_repr_css_attr_new();
         sp_repr_css_set_property_string(css, fill ? "fill" : "stroke", color_str);
-        sp_repr_css_set_property_double(css, fill ? "fill-opacity" : "stroke-opacity", color.getOpacity());
+        sp_repr_css_set_property_double(css, fill ? "fill-opacity" : "stroke-opacity", opacity);
         sp_desktop_set_style(&objects, desktop, css, true, write_current, false);
         sp_repr_css_attr_unref(css);
         write_current = false;
