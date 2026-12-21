@@ -105,15 +105,34 @@
       </object>
     </child>
     <child>
-      <object class="GtkEntry" id="_text_page_margins">
-        <property name="focusable">True</property>
-        <property name="tooltip-text" translatable="yes">Type in the size or sizes of a page's margins or press the button on the left</property>
-        <property name="primary-icon-name">view-restore</property>
-        <property name="primary-icon-tooltip-text">Open margins dialog</property>
-        <property name="placeholder-text" translatable="yes">Margins</property>
-        <style>
-            <class name="priority1"/>
-        </style>
+      <object class="GtkBox" id="_text_page_margins_box">
+        <child>
+          <object class="GtkBox" id="_text_page_margins_box_inner">
+            <child>
+              <object class="GtkEntry" id="_text_page_margins">
+                <property name="focusable">True</property>
+                <property name="tooltip-text" translatable="yes">Type in the margin value(s). Click on the information button to know more.</property>
+                <property name="secondary-icon-name">info-outline-symbolic</property>
+                <property name="secondary-icon-tooltip-text">Information</property>
+                <property name="placeholder-text" translatable="yes">Margins</property>
+                <style>
+                    <class name="priority1"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkMenuButton" id="_text_page_margins_btn">
+                <property name="focusable">True</property>
+                <property name="focus-on-click">False</property>
+                <property name="receives-default">True</property>
+                <property name="popover">margin_popover</property>
+              </object>
+            </child>
+            <style>
+              <class name="linked"/>
+            </style>
+          </object>
+        </child>
       </object>
     </child>
     <child>
@@ -211,85 +230,217 @@
       <class name="inkscape-toolbar"/>
     </style>
   </object>
-  <object class="GtkPopover" id="margin_popover">
+  <object class="GtkPopover" id="margin_info_popover">
     <property name="child">
-      <object class="GtkGrid">
+      <object class="GtkLabel" id="helptext">
         <property name="margin-start">5</property>
         <property name="margin-end">5</property>
         <property name="margin-top">5</property>
         <property name="margin-bottom">5</property>
-        <property name="row-spacing">5</property>
-        <property name="column-spacing">5</property>
+        <property name="wrap">True</property>
+        <property name="use-markup">True</property>
+        <property name="max-width-chars">40</property>
+        <property name="label" translatable="yes">The margin entry box allows you to set margins by entering one, two, three or four values. Each value is a number paired with a unit.
+* When &lt;b&gt;one&lt;/b&gt; value is specified, it applies the same margin to &lt;b&gt;all four sides&lt;/b&gt;.
+* When &lt;b&gt;two&lt;/b&gt; values are specified, the first margin applies to the &lt;b&gt;top and bottom&lt;/b&gt;, the second to the &lt;b&gt;left and right&lt;/b&gt;.
+* When three values are specified, the first margin applies to the &lt;b&gt;top&lt;/b&gt;, the second to the &lt;b&gt;right and left&lt;/b&gt;, the third to the &lt;b&gt;bottom&lt;/b&gt;.
+* When four values are specified, the margins apply to the &lt;b&gt;top, right, bottom, and left&lt;/b&gt; in that order (clockwise).</property>
+      </object>
+    </property>
+  </object>
+  <object class="GtkPopover" id="margin_popover">
+    <property name="child">
+      <object class="GtkBox">
+        <property name="orientation">vertical</property>
         <child>
-          <object class="GtkLabel">
-            <property name="margin-start">10</property>
-            <property name="margin-end">10</property>
-            <property name="margin-top">10</property>
-            <property name="margin-bottom">10</property>
-            <property name="label" translatable="yes">Margins</property>
-            <layout>
-              <property name="column">1</property>
-              <property name="row">1</property>
-            </layout>
-          </object>
-        </child>
-        <child>
-          <object class="gtkmm__CustomObject_InkSpinButton" id="_margin_right">
-            <property name="focusable">True</property>
-            <property name="valign">center</property>
-            <property name="adjustment">adjust_margin_right</property>
-            <property name="digits">2</property>
-            <layout>
-              <property name="column">2</property>
-              <property name="row">0</property>
-              <property name="row-span">3</property>
-            </layout>
-          </object>
-        </child>
-        <child>
-          <object class="gtkmm__CustomObject_InkSpinButton" id="_margin_top">
-            <property name="focusable">True</property>
-            <property name="valign">center</property>
-            <property name="adjustment">adjust_margin_top</property>
-            <property name="digits">2</property>
-            <layout>
-              <property name="column">1</property>
-              <property name="row">0</property>
-            </layout>
-          </object>
-        </child>
-        <child>
-          <object class="gtkmm__CustomObject_InkSpinButton" id="_margin_left">
-            <property name="focusable">True</property>
-            <property name="valign">center</property>
-            <property name="adjustment">adjust_margin_left</property>
-            <property name="digits">2</property>
-            <layout>
-              <property name="column">0</property>
-              <property name="row">0</property>
-              <property name="row-span">3</property>
-            </layout>
-          </object>
-        </child>
-        <child>
-          <object class="gtkmm__CustomObject_InkSpinButton" id="_margin_bottom">
-            <property name="focusable">True</property>
-            <property name="valign">center</property>
-            <property name="adjustment">adjust_margin_bottom</property>
-            <property name="digits">2</property>
-            <layout>
-              <property name="column">1</property>
-              <property name="row">2</property>
-            </layout>
+          <object class="GtkGrid">
+            <property name="margin-start">5</property>
+            <property name="margin-end">5</property>
+            <property name="margin-top">5</property>
+            <property name="margin-bottom">5</property>
+            <property name="row-spacing">5</property>
+            <property name="column-spacing">5</property>
+            <child>
+              <object class="gtkmm__CustomObject_SnapshotWidget" id="_link_h_v_deco">
+                <layout>
+                  <property name="column">0</property>
+                  <property name="row">1</property>
+                  <property name="row-span">2</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="GtkToggleButton" id="_link_h_v">
+                <property name="tooltip-text" translatable="yes">Link horizontal and vertical margins</property>
+                <property name="focus-on-click">False</property>
+                <property name="hexpand">True</property>
+                <property name="halign">center</property>
+                <property name="valign">center</property>
+                <property name="receives-default">True</property>
+                <property name="icon-name">entries-unlinked-symbolic</property>
+                <layout>
+                  <property name="column">0</property>
+                  <property name="row">1</property>
+                  <property name="row-span">2</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="gtkmm__CustomObject_InkSpinButton" id="_margin_top">
+                <property name="focusable">True</property>
+                <property name="hexpand">True</property>
+                <property name="adjustment">adjust_margin_top</property>
+                <property name="digits">2</property>
+                <layout>
+                  <property name="column">1</property>
+                  <property name="row">1</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="GtkToggleButton" id="_link_v">
+                <property name="focus-on-click">False</property>
+                <property name="receives-default">True</property>
+                <property name="icon-name">entries-unlinked-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Link top and bottom margins</property>
+                <layout>
+                  <property name="column">2</property>
+                  <property name="row">1</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="gtkmm__CustomObject_InkSpinButton" id="_margin_bottom">
+                <property name="focusable">True</property>
+                <property name="hexpand">True</property>
+                <property name="adjustment">adjust_margin_bottom</property>
+                <property name="digits">2</property>
+                <layout>
+                  <property name="column">3</property>
+                  <property name="row">1</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="gtkmm__CustomObject_InkSpinButton" id="_margin_left">
+                <property name="focusable">True</property>
+                <property name="hexpand">True</property>
+                <property name="adjustment">adjust_margin_left</property>
+                <property name="digits">2</property>
+                <layout>
+                  <property name="column">1</property>
+                  <property name="row">2</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="GtkToggleButton" id="_link_h">
+                <property name="focus-on-click">False</property>
+                <property name="receives-default">True</property>
+                <property name="icon-name">entries-unlinked-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Link left and right margins</property>
+                <layout>
+                  <property name="column">2</property>
+                  <property name="row">2</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="gtkmm__CustomObject_InkSpinButton" id="_margin_right">
+                <property name="focusable">True</property>
+                <property name="hexpand">True</property>
+                <property name="adjustment">adjust_margin_right</property>
+                <property name="digits">2</property>
+                <layout>
+                  <property name="column">3</property>
+                  <property name="row">2</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="_label_top">
+                <property name="halign">center</property>
+                <property name="label" translatable="yes" context="Margin">Top</property>
+                <layout>
+                  <property name="column">1</property>
+                  <property name="row">0</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="_label_bottom">
+                <property name="halign">center</property>
+                <property name="label" translatable="yes" context="Margin">Bottom</property>
+                <layout>
+                  <property name="column">3</property>
+                  <property name="row">0</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="_label_left">
+                <property name="halign">center</property>
+                <property name="label" translatable="yes" context="Margin">Left</property>
+                <layout>
+                  <property name="column">1</property>
+                  <property name="row">3</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="_label_right">
+                <property name="halign">center</property>
+                <property name="label" translatable="yes" context="Margin">Right</property>
+                <layout>
+                  <property name="column">3</property>
+                  <property name="row">3</property>
+                </layout>
+              </object>
+            </child>
+            <!-- swappable labels -->
+            <child>
+              <object class="GtkLabel" id="_label_top_bottom">
+                <property name="halign">center</property>
+                <property name="visible">False</property>
+                <property name="label" translatable="yes" context="Margin">Top/Bottom</property>
+                <layout>
+                  <property name="column">0</property>
+                  <property name="row">0</property>
+                  <property name="column-span">3</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="_label_left_right">
+                <property name="halign">center</property>
+                <property name="visible">False</property>
+                <property name="label" translatable="yes" context="Margin">Left/Right</property>
+                <layout>
+                  <property name="column">0</property>
+                  <property name="row">3</property>
+                  <property name="column-span">3</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="_label_margin">
+                <property name="halign">center</property>
+                <property name="visible">False</property>
+                <property name="label" translatable="yes">Margin</property>
+                <layout>
+                  <property name="column">1</property>
+                  <property name="row">0</property>
+                </layout>
+              </object>
+            </child>
           </object>
         </child>
         <child>
           <object class="GtkBox">
-            <property name="margin-top">10</property>
             <property name="spacing">5</property>
             <child>
               <object class="GtkLabel" id="_label_page_bleed">
-                <property name="label" translatable="yes">Page Bleed:</property>
+                <property name="label" translatable="yes">Page Bleed</property>
               </object>
             </child>
             <child>
@@ -301,11 +452,6 @@
                 </accessibility>
               </object>
             </child>
-            <layout>
-              <property name="column">0</property>
-              <property name="row">3</property>
-              <property name="column-span">3</property>
-            </layout>
           </object>
         </child>
       </object>

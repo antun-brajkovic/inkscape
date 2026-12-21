@@ -18,6 +18,10 @@
 #include <glibmm/regex.h>
 #include <gtkmm/box.h>
 #include <gtkmm/comboboxtext.h>
+#include <gtkmm/enums.h>
+#include <gtkmm/eventcontroller.h>
+#include <gtkmm/eventcontrollerfocus.h>
+#include <gtkmm/gestureclick.h>
 #include <gtkmm/label.h>
 #include <gtkmm/liststore.h>
 #include <gtkmm/separator.h>
@@ -30,6 +34,7 @@
 #include "ui/builder-utils.h"
 #include "ui/icon-names.h"
 #include "ui/popup-menu.h"
+#include "ui/widget/generic/snapshot-widget.h"
 #include "ui/widget/spinbutton.h"
 #include "ui/widget/unit-tracker.h"
 #include "util/units.h"
@@ -60,8 +65,22 @@ PageToolbar::PageToolbar()
 PageToolbar::PageToolbar(Glib::RefPtr<Gtk::Builder> const &builder)
     : Toolbar{get_widget<Gtk::Box>(builder, "page-toolbar")}
     , _combo_page_sizes(get_widget<Gtk::ComboBoxText>(builder, "_combo_page_sizes"))
+    , _text_page_margins_box(get_widget<Gtk::Box>(builder, "_text_page_margins_box"))
     , _text_page_margins(get_widget<Gtk::Entry>(builder, "_text_page_margins"))
+    , _text_page_margins_btn(get_widget<Gtk::MenuButton>(builder, "_text_page_margins_btn"))
     , _margin_popover(get_widget<Gtk::Popover>(builder, "margin_popover"))
+    , _margin_info_popover(get_widget<Gtk::Popover>(builder, "margin_info_popover"))
+    , _link_h_v_deco(get_widget<Inkscape::UI::Widget::SnapshotWidget>(builder, "_link_h_v_deco"))
+    , _link_h_v(get_widget<Gtk::ToggleButton>(builder, "_link_h_v"))
+    , _link_h(get_widget<Gtk::ToggleButton>(builder, "_link_h"))
+    , _link_v(get_widget<Gtk::ToggleButton>(builder, "_link_v"))
+    , _label_top(get_widget<Gtk::Label>(builder, "_label_top"))
+    , _label_bottom(get_widget<Gtk::Label>(builder, "_label_bottom"))
+    , _label_left(get_widget<Gtk::Label>(builder, "_label_left"))
+    , _label_right(get_widget<Gtk::Label>(builder, "_label_right"))
+    , _label_top_bottom(get_widget<Gtk::Label>(builder, "_label_top_bottom"))
+    , _label_left_right(get_widget<Gtk::Label>(builder, "_label_left_right"))
+    , _label_margin(get_widget<Gtk::Label>(builder, "_label_margin"))
     , _text_page_bleeds(get_widget<Gtk::Entry>(builder, "_text_page_bleeds"))
     , _text_page_label(get_widget<Gtk::Entry>(builder, "_text_page_label"))
     , _label_page_pos(get_widget<Gtk::Label>(builder, "_label_page_pos"))
@@ -99,42 +118,83 @@ PageToolbar::PageToolbar(Glib::RefPtr<Gtk::Builder> const &builder)
     _text_page_margins.signal_activate().connect(sigc::mem_fun(*this, &PageToolbar::marginsEdited));
 
     _margin_popover.set_name("MarginPopover");
-    _margin_popover.set_parent(*this);
+    _margin_popover.set_has_arrow(false);
+    _margin_popover.set_autohide(false); // for the entry to work while popover is active
 
+    // decorative indicators in the popup
+    auto current_color = get_color();
+    current_color.set_alpha(0.375);
+    _link_h_v_deco.set_snapshot_func([this, current_color](const Glib::RefPtr<Gtk::Snapshot>& snapshot, int w, int h) {
+        snapshot->append_color(current_color, Gdk::Graphene::Rect(0.5 * w, 0.2 * h, 2, 0.6 * h));
+        snapshot->append_color(current_color, Gdk::Graphene::Rect(0.5 * w, 0.2 * h - 2, 0.5 * w, 2));
+        snapshot->append_color(current_color, Gdk::Graphene::Rect(0.5 * w, 0.8 * h, 0.5 * w, 2));
+    });
+
+    // center popover with the whole entry+menubutton
+    _margin_popover.unparent();
+    _margin_popover.set_parent(_text_page_margins_box);
+
+    // setup info popup
+    _margin_info_popover.set_parent(*this);
     _text_page_margins.signal_icon_press().connect([&](Gtk::Entry::IconPosition) {
-        if (_blocker.pending()) {
-            return;
-        }
-        auto guard = _blocker.block();
-
-        // Set the unit of the unit-selector, so the units of the margin spin-edits
-        // are updated to the selected display unit.
-        _unit_tracker->setActiveUnit(_document->getDisplayUnit());
-
-        if (auto page = _document->getPageManager().getSelected()) {
-            auto const &margin = page->getMarginBox();
-            auto unit = _document->getDisplayUnit()->abbr;
-            auto scale = _document->getDocumentScale();
-
-            _margin_top.set_value(margin.top().toValue(unit) * scale[Geom::Y]);
-            _margin_right.set_value(margin.right().toValue(unit) * scale[Geom::X]);
-            _margin_bottom.set_value(margin.bottom().toValue(unit) * scale[Geom::Y]);
-            _margin_left.set_value(margin.left().toValue(unit) * scale[Geom::X]);
-
-            _text_page_bleeds.set_text(page->getBleedLabel());
-        }
-        UI::popup_at(_margin_popover, _text_page_margins);
+        UI::popup_at(_margin_info_popover, _text_page_margins);
     });
 
-    auto const pairs = std::to_array({std::pair<UI::Widget::SpinButton &, BoxSide>
-         {_margin_top, BoxSide::BOX_TOP},
-         {_margin_right, BoxSide::BOX_RIGHT},
-         {_margin_bottom, BoxSide::BOX_BOTTOM},
-         {_margin_left, BoxSide::BOX_LEFT}
+    _link_h_v.set_active(_link_h_v_active);
+    _link_h.set_active(_link_h_active);
+    _link_v.set_active(_link_v_active);
+    updateLinkStates();
+
+    // interdependent links
+    _link_h_v.signal_toggled().connect([&](){
+        _link_h_v_active = _link_h_v.get_active();
+        if (_link_h_v_active) {
+            _link_h.set_active(true);
+            _link_v.set_active(true);
+        }
+        updateLinkStates();
     });
-    for (auto &[btn, side] : pairs) {
+    _link_h.signal_toggled().connect([&](){
+        _link_h_active = _link_h.get_active();
+        if (!_link_h_active) {
+            _link_h_v.set_active(false);
+        }
+        updateLinkStates();
+    });
+    _link_v.signal_toggled().connect([&](){
+        _link_v_active = _link_v.get_active();
+        if (!_link_v_active) {
+            _link_h_v.set_active(false);
+        }
+        updateLinkStates();
+    });
+
+    // popup on entry click
+    auto click_controller = Gtk::GestureClick::create();
+    click_controller->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
+    click_controller->set_button(GDK_BUTTON_PRIMARY);
+
+    click_controller->signal_pressed().connect([this](int, double, double) {_text_page_margins_btn.popup();});
+    _text_page_margins.add_controller(click_controller);
+
+    // popdown on dismiss
+    auto focus_controller = Gtk::EventControllerFocus::create();
+    _text_page_margins_box.add_controller(focus_controller);
+    focus_controller->signal_leave().connect([&](){
+        _text_page_margins_btn.popdown();
+    });
+
+    // highlight entry when clicking on menubutton (for consistency)
+    _text_page_margins_btn.property_active().signal_changed().connect([&]() {
+        if (_text_page_margins_btn.get_active()) _text_page_margins.grab_focus();
+    });
+
+    _text_page_margins.signal_activate().connect(sigc::mem_fun(*this, &PageToolbar::updateMarginsUI));
+    focus_controller->signal_enter().connect(sigc::mem_fun(*this, &PageToolbar::updateMarginsUI));
+
+    for (auto &[btn, side] : _pairs) {
         btn.addUnitTracker(_unit_tracker.get());
-        btn.signal_value_changed().connect(std::bind(&PageToolbar::marginSideEdited, this, side, std::ref(btn)));
+        btn.signal_value_changed().connect(sigc::bind(sigc::mem_fun(*this, &PageToolbar::marginSideEdited), side, std::ref(btn)));
     }
 
     dynamic_cast<Gtk::Entry &>(*_combo_page_sizes.get_child()).set_completion(get_object<Gtk::EntryCompletion>(builder, "_sizes_searcher"));
@@ -204,6 +264,73 @@ void PageToolbar::setDesktop(SPDesktop *desktop)
         _page_selected = page_manager.connectPageSelected(sigc::mem_fun(*this, &PageToolbar::selectionChanged));
         // Update everything now.
         pagesChanged(nullptr);
+    }
+}
+
+// Update UI enabled/disabled states
+void PageToolbar::updateLinkStates()
+{
+    _label_top.set_visible(!_link_v_active);
+    _label_top_bottom.set_visible(_link_v_active && !_link_h_v_active);
+    _label_margin.set_visible(_link_h_v_active);
+    _margin_bottom.set_sensitive(!_link_v_active);
+    _label_bottom.set_sensitive(!_link_v_active);
+    _margin_left.set_sensitive(!_link_h_v_active);
+    _label_left.set_visible(!_link_h_active);
+    _label_left_right.set_visible(_link_h_active);
+    _label_left_right.set_sensitive(!_link_h_v_active);
+    _margin_right.set_sensitive(!_link_h_active);
+    _label_right.set_sensitive(!_link_h_active);
+    _link_h_v.set_icon_name(_link_h_v_active ? _linked_icon_name : _unlinked_icon_name);
+    _link_h.set_icon_name(_link_h_active ? _linked_icon_name : _unlinked_icon_name);
+    _link_v.set_icon_name(_link_v_active ? _linked_icon_name : _unlinked_icon_name);
+}
+
+// Update values in entries
+void PageToolbar::updateMarginsUI()
+{
+    if (_blocker.pending()) {
+        return;
+    }
+    auto guard = _blocker.block();
+
+    // Set the unit of the unit-selector, so the units of the margin spin-edits
+    // are updated to the selected display unit.
+    _unit_tracker->setActiveUnit(_document->getDisplayUnit());
+
+    // add suffices to spinbuttons regardless of whether a margin has been set
+    auto unit = _document->getDisplayUnit()->abbr;
+    _margin_top.set_suffix(unit);
+    _margin_right.set_suffix(unit);
+    _margin_bottom.set_suffix(unit);
+    _margin_left.set_suffix(unit);
+
+    if (auto page = _document->getPageManager().getSelected()) {
+        auto const &margin = page->getMarginBox();
+        auto scale = _document->getDocumentScale();
+
+        _margin_top.set_value(margin.top().toValue(unit) * scale[Geom::Y]);
+        _margin_right.set_value(margin.right().toValue(unit) * scale[Geom::X]);
+        _margin_bottom.set_value(margin.bottom().toValue(unit) * scale[Geom::Y]);
+        _margin_left.set_value(margin.left().toValue(unit) * scale[Geom::X]);
+
+        _text_page_bleeds.set_text(page->getBleedLabel());
+
+        bool currently_equal = true;
+        if (margin.top() == margin.bottom()) {
+            _link_v.set_active(true);
+        } else {
+            _link_v.set_active(false);
+            currently_equal = false;
+        }
+        if (margin.left() == margin.right()) {
+            _link_h.set_active(true);
+        } else {
+            _link_h.set_active(false);
+            currently_equal = false;
+        }
+        _link_h_v.set_active(currently_equal && margin.top() == margin.left());
+
     }
 }
 
@@ -293,7 +420,30 @@ void PageToolbar::marginSideEdited(BoxSide side, UI::Widget::SpinButton const &e
     pm.enablePages();
 
     if (auto page = pm.getSelected()) {
-        page->setMarginSide(side, entry.get_text(), false);
+        page->setMarginSide(side, entry.get_value(), false);
+        // deal with links
+        if (_link_h_v.get_active()) {
+            page->setMarginSide(BoxSide::BOX_TOP, entry.get_value(), false);
+            page->setMarginSide(BoxSide::BOX_BOTTOM, entry.get_value(), false);
+            page->setMarginSide(BoxSide::BOX_RIGHT, entry.get_value(), false);
+            page->setMarginSide(BoxSide::BOX_LEFT, entry.get_value(), false);
+            for (auto e : _pairs) {
+                e.first.set_value(entry.get_value());
+            }
+        } else {
+            BoxSide other_side;
+            if (side == BoxSide::BOX_TOP) other_side = BoxSide::BOX_BOTTOM;
+            if (side == BoxSide::BOX_BOTTOM) other_side = BoxSide::BOX_TOP;
+            if (side == BoxSide::BOX_LEFT) other_side = BoxSide::BOX_RIGHT;
+            if (side == BoxSide::BOX_RIGHT) other_side = BoxSide::BOX_LEFT;
+            if (_link_v.get_active() && (side == BoxSide::BOX_TOP || side == BoxSide::BOX_BOTTOM)) {
+                page->setMarginSide(other_side, entry.get_value(), false);
+                for (auto e : _pairs) { if (e.second == other_side) e.first.set_value(entry.get_value()); }
+            } else if (_link_h.get_active() && (side == BoxSide::BOX_LEFT || side == BoxSide::BOX_RIGHT)) {
+                page->setMarginSide(other_side, entry.get_value(), false);
+                for (auto e : _pairs) { if (e.second == other_side) e.first.set_value(entry.get_value()); }
+            }
+        }
         DocumentUndo::maybeDone(_document, "page-margin", RC_("Undo", "Edit page margin"), INKSCAPE_ICON("tool-pages"));
         setMarginText(page);
     }
