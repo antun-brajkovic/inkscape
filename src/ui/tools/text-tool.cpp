@@ -538,8 +538,8 @@ bool TextTool::root_handler(CanvasEvent const &event)
             // Allow the feature to be turned off by shift key or by preference.
             auto prefs = Preferences::get();
             bool shift = event.modifiers & GDK_SHIFT_MASK;
-            bool enable_text_on_path = prefs->getBool("/tools/text/text_on_path", true) != shift;
-            bool enable_text_in_shape = prefs->getBool("/tools/text/text_in_shape", true) != shift;
+            bool enable_text_on_path = prefs->getBool("/tools/text/text_on_path", false) != shift;
+            bool enable_text_in_shape = prefs->getBool("/tools/text/text_in_shape", false) != shift;
 
             if (is<SPText>(item_ungrouped) || is<SPFlowtext>(item_ungrouped)) {
                 auto const layout = te_get_layout(item_ungrouped);
