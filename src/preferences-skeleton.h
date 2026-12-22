@@ -119,7 +119,7 @@ static char const preferences_skeleton[] =
     <eventcontext id="lpetool" mode="drag" style="fill:#ff0000;fill-opacity:1;fill-rule:nonzero;stroke:none;">
     </eventcontext>
 
-    <eventcontext id="text"  usecurrent="text" gradientdrag="1"
+    <eventcontext id="text"  usecurrent="text" gradientdrag="1" text_on_path="0" text_in_shape="0"
                        font_sample="AaBbCcIiPpQq12369$€¢?.;/()"
                        show_sample_in_list="1" use_svg2="1"
                   style="fill:black;fill-opacity:1;line-height:1.25;stroke:none;font-family:sans-serif;font-style:normal;font-weight:normal;font-size:40px;" selcue="1"/>
