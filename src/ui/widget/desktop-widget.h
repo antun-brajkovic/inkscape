@@ -169,6 +169,7 @@ public:
     // Canvas Grid Widget
     void update_zoom();
     void update_rotation();
+    void update_transform_toggle();
     void repack_snaptoolbar();
 
     void layoutWidgets();

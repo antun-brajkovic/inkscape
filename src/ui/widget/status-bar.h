@@ -13,6 +13,7 @@
 #define INKSCAPE_UI_WIDGET_STATUSBAR_H
 
 #include <gtkmm/box.h>
+#include <gtkmm/togglebutton.h>
 
 #include "message.h"
 #include "preferences.h" // observer
@@ -55,6 +56,7 @@ public:
 
     void update_zoom();
     void update_rotate();
+    void update_transform_toggle();
 
     void rotate_grab_focus();
     void zoom_grab_focus();
@@ -78,7 +80,7 @@ private:
     Gtk::Label*     coordinates = nullptr;
     UI::Widget::InkSpinButton *_zoom = nullptr;
     UI::Widget::InkSpinButton *_rotate = nullptr;
-    Gtk::Box*      snapshot = nullptr;
+    Gtk::ToggleButton* canvas_transform_toggle = nullptr;
 
     SPDesktopWidget* desktop_widget = nullptr;
     std::unique_ptr<Gtk::Popover> zoom_popover;

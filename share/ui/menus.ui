@@ -436,14 +436,14 @@
         </section>
         <section>
           <item>
-            <attribute name="label" translatable="yes">Take Canvas Snapshot</attribute>
-            <attribute name="action">win.canvas-snapshot-set</attribute>
-            <attribute name="icon">canvas-snapshot-set</attribute>
+            <attribute name="label" translatable="yes">Save Current View</attribute>
+            <attribute name="action">win.canvas-transform-save</attribute>
+            <attribute name="icon">canvas-transform-save</attribute>
           </item>
           <item>
-            <attribute name="label" translatable="yes">Toggle Canvas Snapshot</attribute>
-            <attribute name="action">win.canvas-snapshot-toggle</attribute>
-            <attribute name="icon">canvas-snapshot-toggle</attribute>
+            <attribute name="label" translatable="yes">Toggle Last Saved View</attribute>
+            <attribute name="action">win.canvas-transform-toggle</attribute>
+            <attribute name="icon">canvas-transform-toggle</attribute>
           </item>
         </section>
         <section>

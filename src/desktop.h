@@ -332,6 +332,10 @@ public:
     void prev_transform();
     void next_transform();
     void clear_transform_history();
+    void save_transform();
+    void toggle_saved_transform();
+    bool get_transform_toggled();
+    bool get_transform_toggle_valid();
 
     void set_display_area(bool log = true);
     void set_display_area(Geom::Point const &c, Geom::Point const &w, bool log = true);
@@ -552,6 +556,9 @@ private:
     DesktopAffine _current_affine;
     std::list<DesktopAffine> transforms_past;
     std::list<DesktopAffine> transforms_future;
+    DesktopAffine _saved_affine;
+    DesktopAffine _temp_affine;
+    bool _transform_toggled = false;
     bool _quick_zoom_enabled = false; ///< Signifies that currently we're in quick zoom mode
     DesktopAffine _quick_zoom_affine; ///< The transform of the screen before quick zoom
 
