@@ -193,6 +193,10 @@ void DrawContext::paint_item_group(SPGroup const *group, SPStyle const *context_
     // Render children in the group
     for (auto &obj : group->children) {
         if (auto child_item = cast<SPItem>(&obj)) {
+            if (child_item->isHidden()) {
+                continue;
+            }
+
             // Calculate a soft mask
             // const cast because mask references are not created and tracked properly.
             std::optional<CapyPDF_TransparencyGroupId> mask_id;

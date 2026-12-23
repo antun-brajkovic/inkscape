@@ -1204,6 +1204,7 @@ if(WITH_CAPYPDF)
     add_pdfoutput_test(13-clips SUPERSAMPLING 3)
     add_pdfoutput_test(14-filters FUZZ_PERCENTAGE 0.2)
     add_pdfoutput_test(15-many-items)
+    add_pdfoutput_test(16-hidden-items)
 endif()
 
 ###########################
