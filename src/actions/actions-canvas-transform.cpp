@@ -44,8 +44,8 @@ enum {
     INK_CANVAS_ZOOM_PREV,
     INK_CANVAS_ZOOM_NEXT,
 
-    INK_CANVAS_SNAPSHOT_SET,
-    INK_CANVAS_SNAPSHOT_TOGGLE,
+    INK_CANVAS_TRANSFORM_SAVE,
+    INK_CANVAS_TRANSFORM_TOGGLE,
 
     INK_CANVAS_ROTATE_CW,
     INK_CANVAS_ROTATE_CCW,
@@ -142,34 +142,13 @@ canvas_transform(InkscapeWindow *win, const int& option)
             dt->next_transform(); // Is this only zoom? Yes!
             break;
 
-        case INK_CANVAS_SNAPSHOT_SET:
-            prefs->setDouble("/options/snapshot/zoom/value", dt->current_zoom());
-            prefs->setDouble("/options/snapshot/angle/value", dt->current_rotation().angle());
-            prefs->setPoint("/options/snapshot/pointbase/value", dt->getCanvas()->get_pos());
-            prefs->setPoint("/options/snapshot/midpoint/value", midpoint);
-            prefs->setBool("/options/snapshot/toggled/value", false);
+        case INK_CANVAS_TRANSFORM_SAVE:
+            dt->save_transform();
             dt->getCanvas()->blink();
             break;
 
-        case INK_CANVAS_SNAPSHOT_TOGGLE:
-            if (prefs->getDouble("/options/snapshot/zoom/value",0) != 0) {
-                if (prefs->getBool("/options/snapshot/toggled/value", false)) {
-                    if (Geom::are_near(dt->current_center(), prefs->getPoint("/options/snapshot/midpoint/value"),4) &&
-                        Geom::are_near(dt->current_zoom(), prefs->getDouble("/options/snapshot/zoom/value"),1) &&
-                        Geom::are_near(dt->current_rotation().angle(), prefs->getDouble("/options/snapshot/angle/value"),1)) 
-                    { //when status bar or other bars dont resize we can reduce 4
-                        prefs->setBool("/options/snapshot/toggled/value", false);
-                        dt->prev_transform();
-                        dt->prev_transform();
-                        dt->scroll_absolute(prefs->getPoint("/options/snapshot/pointbase/value"));
-                        break;
-                    }
-                }
-                prefs->setBool("/options/snapshot/toggled/value", true);
-                prefs->setPoint("/options/snapshot/pointbase/value", dt->getCanvas()->get_pos());
-                dt->rotate_absolute_center_point(prefs->getPoint("/options/snapshot/midpoint/value"), prefs->getDouble("/options/snapshot/angle/value"));
-                dt->zoom_absolute(prefs->getPoint("/options/snapshot/midpoint/value"), prefs->getDouble("/options/snapshot/zoom/value"), true);
-            }
+        case INK_CANVAS_TRANSFORM_TOGGLE:
+            dt->toggle_saved_transform();
             break;
 
         case INK_CANVAS_ROTATE_CW:
@@ -301,32 +280,32 @@ const Glib::ustring SECTION = NC_("Action Section", "Canvas Geometry");
 std::vector<std::vector<Glib::ustring>> raw_data_canvas_transform =
 {
     // clang-format off
-    {"win.canvas-zoom-in",            N_("Zoom In"),             SECTION, N_("Zoom in")                                    },
-    {"win.canvas-zoom-out",           N_("Zoom Out"),            SECTION, N_("Zoom out")                                   },
-    {"win.canvas-zoom-1-1",           N_("Zoom 1:1"),            SECTION, N_("Zoom to 1:1")                                },
-    {"win.canvas-zoom-1-2",           N_("Zoom 1:2"),            SECTION, N_("Zoom to 1:2")                                },
-    {"win.canvas-zoom-2-1",           N_("Zoom 2:1"),            SECTION, N_("Zoom to 2:1")                                },
-    {"win.canvas-zoom-selection",     N_("Zoom Selection"),      SECTION, N_("Zoom to fit selection in window")            },
-    {"win.canvas-zoom-drawing",       N_("Zoom Drawing"),        SECTION, N_("Zoom to fit drawing in window")              },
-    {"win.canvas-zoom-page",          N_("Zoom Page"),           SECTION, N_("Zoom to fit page in window")                 },
-    {"win.canvas-zoom-page-width",    N_("Zoom Page Width"),     SECTION, N_("Zoom to fit page width in window")           },
-    {"win.canvas-zoom-center-page",   N_("Zoom Center Page"),    SECTION, N_("Center page in window")                      },
-    {"win.canvas-zoom-prev",          N_("Zoom Prev"),           SECTION, N_("Go back to previous zoom (from the history of zooms)")},
-    {"win.canvas-zoom-next",          N_("Zoom Next"),           SECTION, N_("Go to next zoom (from the history of zooms)")},
+    {"win.canvas-zoom-in",            N_("Zoom In"),                SECTION, N_("Zoom in")                                             },
+    {"win.canvas-zoom-out",           N_("Zoom Out"),               SECTION, N_("Zoom out")                                            },
+    {"win.canvas-zoom-1-1",           N_("Zoom 1:1"),               SECTION, N_("Zoom to 1:1")                                         },
+    {"win.canvas-zoom-1-2",           N_("Zoom 1:2"),               SECTION, N_("Zoom to 1:2")                                         },
+    {"win.canvas-zoom-2-1",           N_("Zoom 2:1"),               SECTION, N_("Zoom to 2:1")                                         },
+    {"win.canvas-zoom-selection",     N_("Zoom Selection"),         SECTION, N_("Zoom to fit selection in window")                     },
+    {"win.canvas-zoom-drawing",       N_("Zoom Drawing"),           SECTION, N_("Zoom to fit drawing in window")                       },
+    {"win.canvas-zoom-page",          N_("Zoom Page"),              SECTION, N_("Zoom to fit page in window")                          },
+    {"win.canvas-zoom-page-width",    N_("Zoom Page Width"),        SECTION, N_("Zoom to fit page width in window")                    },
+    {"win.canvas-zoom-center-page",   N_("Zoom Center Page"),       SECTION, N_("Center page in window")                               },
+    {"win.canvas-zoom-prev",          N_("Zoom Prev"),              SECTION, N_("Go back to previous zoom (from the history of zooms)")},
+    {"win.canvas-zoom-next",          N_("Zoom Next"),              SECTION, N_("Go to next zoom (from the history of zooms)")         },
 
-    {"win.canvas-snapshot-set",       N_("Take Snapshot"),       SECTION, N_("Take canvas snapshot")                       },
-    {"win.canvas-snapshot-toggle",    N_("Toggle Snapshot"),     SECTION, N_("Toggle canvas snapshot")                     },
+    {"win.canvas-transform-save",     N_("Save Current View"),      SECTION, N_("Remember current canvas position and zoom level")     },
+    {"win.canvas-transform-toggle",   N_("Toggle Last Saved View"), SECTION, N_("Switch between current and last saved canvas position/zoom level")},
 
-    {"win.canvas-rotate-cw",          N_("Rotate Clockwise"),    SECTION, N_("Rotate canvas clockwise")                    },
-    {"win.canvas-rotate-ccw",         N_("Rotate Counter-CW"),   SECTION, N_("Rotate canvas counter-clockwise")            },
-    {"win.canvas-rotate-reset",       N_("Reset Rotation"),      SECTION, N_("Reset canvas rotation")                      },
+    {"win.canvas-rotate-cw",          N_("Rotate Clockwise"),       SECTION, N_("Rotate canvas clockwise")                             },
+    {"win.canvas-rotate-ccw",         N_("Rotate Counter-CW"),      SECTION, N_("Rotate canvas counter-clockwise")                     },
+    {"win.canvas-rotate-reset",       N_("Reset Rotation"),         SECTION, N_("Reset canvas rotation")                               },
 
-    {"win.canvas-flip-horizontal",    N_("Flip Horizontal"),     SECTION, N_("Flip canvas horizontally")                   },
-    {"win.canvas-flip-vertical",      N_("Flip Vertical"),       SECTION, N_("Flip canvas vertically")                     },
-    {"win.canvas-flip-reset",         N_("Reset Flipping"),      SECTION, N_("Reset canvas flipping")                      },
+    {"win.canvas-flip-horizontal",    N_("Flip Horizontal"),        SECTION, N_("Flip canvas horizontally")                            },
+    {"win.canvas-flip-vertical",      N_("Flip Vertical"),          SECTION, N_("Flip canvas vertically")                              },
+    {"win.canvas-flip-reset",         N_("Reset Flipping"),         SECTION, N_("Reset canvas flipping")                               },
 
-    {"win.canvas-zoom-absolute",      N_("Zoom Absolute"),       SECTION, N_("Zoom to an absolute value")                  },
-    {"win.canvas-zoom-relative",      N_("Zoom Relative"),       SECTION, N_("Zoom by a relative amount")                  },
+    {"win.canvas-zoom-absolute",      N_("Zoom Absolute"),          SECTION, N_("Zoom to an absolute value")                           },
+    {"win.canvas-zoom-relative",      N_("Zoom Relative"),          SECTION, N_("Zoom by a relative amount")                           },
 
     {"win.canvas-rotate-absolute-radians", N_("Rotate Absolute (Radians)"), SECTION, N_("Rotate to an absolute value (radians)")    },
     {"win.canvas-rotate-relative-radians", N_("Rotate Relative (Radians)"), SECTION, N_("Rotate by a relative amount (radians)")    },
@@ -360,8 +339,8 @@ add_actions_canvas_transform(InkscapeWindow* win)
     win->add_action( "canvas-zoom-prev",       sigc::bind(sigc::ptr_fun(&canvas_transform), win, INK_CANVAS_ZOOM_PREV));
     win->add_action( "canvas-zoom-next",       sigc::bind(sigc::ptr_fun(&canvas_transform), win, INK_CANVAS_ZOOM_NEXT));
 
-    win->add_action( "canvas-snapshot-set",    sigc::bind(sigc::ptr_fun(&canvas_transform), win, INK_CANVAS_SNAPSHOT_SET));
-    win->add_action( "canvas-snapshot-toggle", sigc::bind(sigc::ptr_fun(&canvas_transform), win, INK_CANVAS_SNAPSHOT_TOGGLE));
+    win->add_action( "canvas-transform-save",  sigc::bind(sigc::ptr_fun(&canvas_transform), win, INK_CANVAS_TRANSFORM_SAVE));
+    win->add_action( "canvas-transform-toggle",sigc::bind(sigc::ptr_fun(&canvas_transform), win, INK_CANVAS_TRANSFORM_TOGGLE));
 
     win->add_action( "canvas-rotate-cw",       sigc::bind(sigc::ptr_fun(&canvas_transform), win, INK_CANVAS_ROTATE_CW));
     win->add_action( "canvas-rotate-ccw",      sigc::bind(sigc::ptr_fun(&canvas_transform), win, INK_CANVAS_ROTATE_CCW));

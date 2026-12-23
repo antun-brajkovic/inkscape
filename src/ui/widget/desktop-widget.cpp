@@ -833,6 +833,13 @@ SPDesktopWidget::update_rotation()
     _statusbar->update_rotate();
 }
 
+// ----------------- Transform Toggle ---------------------
+
+void SPDesktopWidget::update_transform_toggle()
+{
+    _statusbar->update_transform_toggle();
+}
+
 // --------------- Rulers/Scrollbars/Etc. -----------------
 
 void

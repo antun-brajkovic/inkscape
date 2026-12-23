@@ -623,6 +623,53 @@ void SPDesktop::clear_transform_history()
 }
 
 /**
+ * Save current transform.
+ */
+void SPDesktop::save_transform()
+{
+    _saved_affine = _current_affine;
+    _transform_toggled = true;
+    _widget->update_transform_toggle();
+}
+
+/**
+ * Toggle saved transform.
+ */
+void SPDesktop::toggle_saved_transform()
+{
+    if (_saved_affine.d2w().isIdentity()) {
+        // we still let them run the function, after saving the current view
+        showNotice(_("There is no previously saved canvas view. Current canvas view saved."));
+        save_transform();
+    }
+    if (_temp_affine.d2w().isIdentity()) {
+        // save current affine for toggling
+        _temp_affine = _current_affine;
+    }
+    if (_current_affine.d2w() == _temp_affine.d2w()) {
+        _current_affine = _saved_affine;
+        _transform_toggled = true;
+        set_display_area(false);
+    } else if (_current_affine.d2w() == _saved_affine.d2w()) {
+        _current_affine = _temp_affine;
+        _transform_toggled = false;
+        set_display_area (false);
+    } else {
+        _transform_toggled = false;
+        _temp_affine = DesktopAffine();
+    }
+}
+
+bool SPDesktop::get_transform_toggled()
+{
+    return _transform_toggled;
+}
+
+bool SPDesktop::get_transform_toggle_valid()
+{
+    return (!_saved_affine.d2w().isIdentity());
+}
+/**
  * Does all the dirty work in setting the display area.
  * _current_affine must already be full updated (including offset).
  * log: if true, save transform in transform stack for reuse.
@@ -634,6 +681,8 @@ void SPDesktop::set_display_area(bool log)
         transforms_past.push_front(_current_affine);
         // if we do a logged transform, our transform-forward list is invalidated, so delete it
         transforms_future.clear();
+        _transform_toggled = false; // same with the saved transform toggle
+        _temp_affine = DesktopAffine();
     }
 
     // Scroll
@@ -650,6 +699,7 @@ void SPDesktop::set_display_area(bool log)
     _widget->get_canvas_grid()->updateScrollbars(_current_affine.getZoom());
     _widget->update_zoom();
     _widget->update_rotation();
+    _widget->update_transform_toggle();
 
     signal_zoom_changed.emit(_current_affine.getZoom());  // Observed by path-manipulator to update arrows.
 }

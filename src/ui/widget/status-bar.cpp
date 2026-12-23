@@ -42,7 +42,7 @@ StatusBar::StatusBar()
 
     // **** Snapshot  ****
 
-    snapshot  = &UI::get_widget<Gtk::Box> (builder, "statusbar-snapshot");
+    canvas_transform_toggle  = &UI::get_widget<Gtk::ToggleButton> (builder, "canvas-transform-toggle");
    
     // ******** Zoom ********
 
@@ -165,6 +165,7 @@ void StatusBar::set_desktop(SPDesktop *desktop_in)
     if (desktop) {
         update_zoom();
         update_rotate();
+        update_transform_toggle();
     }
 }
 
@@ -291,7 +292,12 @@ void StatusBar::update_visibility()
     selected_style->set_visible(prefs->getBool(path + "style",       true));
     coordinates->set_visible(   prefs->getBool(path + "coordinates", true));
     _rotate->set_visible(       prefs->getBool(path + "rotation",    true));
-    snapshot->set_visible(      prefs->getBool(path + "snapshot",    true));
+}
+
+void StatusBar::update_transform_toggle()
+{
+    canvas_transform_toggle->set_sensitive(desktop->get_transform_toggle_valid());
+    canvas_transform_toggle->set_active(desktop->get_transform_toggled());
 }
 
 } // namespace Inkscape::UI::Widget
