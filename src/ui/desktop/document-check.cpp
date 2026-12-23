@@ -19,6 +19,7 @@
 
 #include <glibmm/i18n.h>  // Internationalization
 #include <gtkmm/messagedialog.h>
+#include <gtkmm/checkbutton.h>
 
 #include "desktop.h"
 #include "document.h"
@@ -29,8 +30,13 @@
 #include "ui/util.h"
 
 static int run_dialog(Gtk::Window &window, char const * const save_text,
-                      char const * const format, char const * const document_name)
+                      char const * const format, char const * const document_name,
+                      int *apply_to_all = nullptr)
 {
+    if (apply_to_all && *apply_to_all != GTK_RESPONSE_NONE) {
+        return *apply_to_all;
+    }
+
     auto fmt = '\n' + Glib::ustring(format);
     auto const message = g_markup_printf_escaped(fmt.c_str(), document_name);
     auto dialog = Gtk::MessageDialog{window, message, true, Gtk::MessageType::WARNING,
@@ -50,7 +56,19 @@ static int run_dialog(Gtk::Window &window, char const * const save_text,
     dialog.add_button(_(save_text),               Gtk::ResponseType::YES);
     dialog.set_default_response(Gtk::ResponseType::YES);
 
-    return Inkscape::UI::dialog_run(dialog);
+    if (!apply_to_all) {
+        return Inkscape::UI::dialog_run(dialog);
+    }
+
+    Gtk::CheckButton checkbox(_("Apply to all"));
+    checkbox.set_active(true);
+    checkbox.set_halign(Gtk::Align::END);
+    ma->append(checkbox);
+    auto const result = Inkscape::UI::dialog_run(dialog);
+    if (checkbox.get_active()) {
+        *apply_to_all = result;
+    }
+    return result;
 }
 
 /** Check if closing document associated with window will cause data loss, and if so opens a dialog
@@ -58,7 +76,7 @@ static int run_dialog(Gtk::Window &window, char const * const save_text,
  *
  *  Returns true if document should remain open.
  */
-bool document_check_for_data_loss(SPDesktop *desktop)
+bool document_check_for_data_loss(SPDesktop *desktop, int *apply_to_all)
 {
     g_assert(desktop);
     auto document = desktop->getDocument();
@@ -70,7 +88,7 @@ bool document_check_for_data_loss(SPDesktop *desktop)
         int const response = run_dialog(*window, _("_Save"),
             _("<span weight=\"bold\" size=\"larger\">Save changes to document \"%s\" before closing?</span>\n\n"
               "If you close without saving, your changes will be discarded."),
-            document->getDocumentName());
+            document->getDocumentName(), apply_to_all);
 
         switch (response) {
             case GTK_RESPONSE_YES:

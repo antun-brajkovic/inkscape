@@ -60,9 +60,9 @@ public:
 
     SPDesktop *createDesktop(SPDocument *document, bool replace, bool new_window = false);
     void create_window(Glib::RefPtr<Gio::File> const &file = {});
-    bool destroyDesktop(SPDesktop *desktop, bool keep_alive = false);
+    bool destroyDesktop(SPDesktop *desktop, bool keep_alive = false, int *apply_to_all = nullptr);
     void detachDesktopToNewWindow(SPDesktop *desktop);
-    bool destroy_all();
+    bool destroy_all(bool keep_alive = false, InkscapeWindow *window = nullptr);
     void print_action_list();
     void print_input_type_list() const;
 

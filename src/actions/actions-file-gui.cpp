@@ -141,6 +141,7 @@ std::vector<std::vector<Glib::ustring>> raw_data_dialog_app =
     {"app.document-new",              N_("New"),               SECTION, N_("Create new document from the default template")},
     {"app.document-dialog-templates", N_("New from Template"), SECTION, N_("Create new project from template")},
     {"app.document-open",             N_("Open File Dialog"),  SECTION, N_("Open an existing document")},
+    {"app.document-close-all",        N_("Close All Documents"), SECTION, N_("Close all open documents")},
     // clang-format on
 };
 
@@ -169,6 +170,7 @@ add_actions_file_app(InkscapeApplication *app)
     gapp->add_action("document-dialog-templates", sigc::bind(sigc::ptr_fun(&document_dialog_templates), app));
     gapp->add_action("document-open",             sigc::bind(sigc::ptr_fun(&document_open),             app));
     // clang-format on
+    gapp->add_action("document-close-all", [app] { app->destroy_all(true); })->set_enabled(false);
 
     app->get_action_extra_data().add_data(raw_data_dialog_app);
 }
