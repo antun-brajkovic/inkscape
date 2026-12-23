@@ -94,18 +94,19 @@
       </object>
     </child>
     <child>
+      <object class="GtkSeparator">
+        <property name="margin-top">6</property>
+        <property name="margin-bottom">6</property>
+        <property name="orientation">vertical</property>
+      </object>
+    </child>
+    <child>
       <object class="GtkBox" id="statusbar-snapshot">
+        <property name="margin-start">6</property>
+        <property name="margin-end">6</property>
         <style>
           <class name="linked"/>
         </style>
-        <child>
-          <object class="GtkSeparator">
-            <property name="orientation">vertical</property>
-            <property name="margin-top">6</property>
-            <property name="margin-bottom">6</property>
-            <property name="margin-end">6</property>
-          </object>
-        </child>
         <child>  
           <object class="GtkButton" id="snapshot-set">
             <property name="valign">center</property>
