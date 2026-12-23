@@ -12,7 +12,7 @@
 
 class SPDesktop;
 
-bool document_check_for_data_loss(SPDesktop *desktop);
+bool document_check_for_data_loss(SPDesktop *desktop, int *apply_to_all);
 
 #endif // DOCUMENT_CHECK_H
 

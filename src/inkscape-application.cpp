@@ -207,6 +207,21 @@ SPDocument *InkscapeApplication::document_open(std::span<char const> buffer)
     return document_add(std::move(document));
 }
 
+static bool multiple_documents(std::vector<SPDesktop *> const &desktops)
+{
+    return std::ranges::any_of(desktops, [&](auto desktop) {
+        return desktop->getDocument() != desktops.front()->getDocument();
+    });
+}
+
+static void update_close_all(Gio::Application *app)
+{
+    auto action = app->lookup_action("document-close-all");
+    if (auto close_all = std::dynamic_pointer_cast<Gio::SimpleAction>(action)) {
+        close_all->set_enabled(multiple_documents(INKSCAPE.get_desktops()));
+    }
+}
+
 /**
  * Swap out one document for another in a tab.
  * Does not delete old document!
@@ -251,6 +266,7 @@ bool InkscapeApplication::document_swap(SPDesktop *desktop, SPDocument *document
     doc_it->second.push_back(std::move(dt_uniq));
 
     _active_document = document;
+    update_close_all(gio_app()); // Keep the action in sync when the document count changes without adding or removing views.
     return true;
 }
 
@@ -818,11 +834,12 @@ void InkscapeApplication::create_window(Glib::RefPtr<Gio::File> const &file)
     _active_window = desktop ? desktop->getInkscapeWindow() : nullptr;
 }
 
-/** Destroy a window and close the document it contains. Aborts if document needs saving.
- *  Replaces document and keeps window open if last window and keep_alive is true.
- *  Returns true if window destroyed.
+/** Close a document view (desktop), prompting for unsaved changes if necessary.
+ *  Replaces the document if this is the last desktop and keep_alive is true.
+ *  If apply_to_all is provided, the user's choice can be reused for subsequent documents.
+ *  Returns false if closing is cancelled or saving fails.
  */
-bool InkscapeApplication::destroyDesktop(SPDesktop *desktop, bool keep_alive)
+bool InkscapeApplication::destroyDesktop(SPDesktop *desktop, bool keep_alive, int *apply_to_all)
 {
     if (!gtk_app()) {
         g_assert_not_reached();
@@ -842,7 +859,7 @@ bool InkscapeApplication::destroyDesktop(SPDesktop *desktop, bool keep_alive)
         // If only one desktop for document:
         if (it->second.size() == 1) {
             // Check if document needs saving.
-            bool abort = document_check_for_data_loss(desktop);
+            bool abort = document_check_for_data_loss(desktop, apply_to_all);
             if (abort) {
                 return false;
             }
@@ -885,19 +902,14 @@ void InkscapeApplication::detachDesktopToNewWindow(SPDesktop *desktop)
     new_win->present();
 }
 
-bool InkscapeApplication::destroy_all()
+bool InkscapeApplication::destroy_all(bool keep_alive, InkscapeWindow *window)
 {
-    if (!gtk_app()) {
-        g_assert_not_reached();
-        return false;
-    }
-
-    while (!_documents.empty()) {
-        auto &[doc, desktops] = *_documents.begin();
-        if (!desktops.empty()) {
-            if (!destroyDesktop(desktops.back().get())) {
-                return false; // If destroy aborted, we need to stop exit.
-            }
+    auto const desktops = window ? window->get_desktop_widget()->get_desktops() : INKSCAPE.get_desktops();
+    int apply_to_all = GTK_RESPONSE_NONE;
+    auto const multiple = multiple_documents(desktops);
+    for (auto desktop : desktops) {
+        if (!destroyDesktop(desktop, keep_alive, multiple ? &apply_to_all : nullptr)) {
+            return false; // If destroy aborted, we need to stop exit.
         }
     }
 
@@ -2027,6 +2039,8 @@ void InkscapeApplication::_closeStartScreen()
 
 void InkscapeApplication::_desktopCountChanged()
 {
+    update_close_all(gio_app());
+
 #ifdef __APPLE__
     // On MacOS, we swap out the menu when the desktop count changes between zero and non-zero.
     // So rebuild when the count changes.

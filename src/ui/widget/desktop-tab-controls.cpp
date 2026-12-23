@@ -2,6 +2,7 @@
 
 #include <giomm/menu.h>
 #include <giomm/simpleactiongroup.h>
+#include <glibmm/i18n.h>
 #include <glibmm/main.h>
 #include <gtkmm/button.h>
 #include <gtkmm/menubutton.h>
@@ -103,7 +104,12 @@ DesktopTabControls::DesktopTabControls(SPDesktopWidget *desktop_widget)
     menubtn->set_has_frame(false);
     menubtn->set_halign(Gtk::Align::END);
     menubtn->set_valign(Gtk::Align::CENTER);
-    menubtn->set_menu_model(_menu);
+    auto menu = Gio::Menu::create();
+    menu->append_section(_menu);
+    auto actions = Gio::Menu::create();
+    actions->append(_("Close all"), "app.document-close-all");
+    menu->append_section(actions);
+    menubtn->set_menu_model(menu);
     menubtn->set_name("DesktopTabMenu");
     append(*menubtn);
 

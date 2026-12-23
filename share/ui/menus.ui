@@ -104,6 +104,11 @@
           <attribute name="icon">window-close</attribute>
         </item>
         <item>
+          <attribute name="label" translatable="yes">Close All Documents</attribute>
+          <attribute name="action">app.document-close-all</attribute>
+          <attribute name="icon">window-close</attribute>
+        </item>
+        <item>
           <attribute name="label" translatable="yes">Close Window</attribute>
           <attribute name="action">window.close</attribute>
           <attribute name="icon">window-close</attribute>

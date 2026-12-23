@@ -307,15 +307,7 @@ void InkscapeWindow::setActiveTab(SPDesktop *desktop)
 // Called when a window is closed via the 'X' in the window bar.
 bool InkscapeWindow::on_close_request()
 {
-    auto desktops = get_desktop_widget()->get_desktops();
-    for (auto desktop : desktops) {
-        if (!_app->destroyDesktop(desktop)) {
-            return true; // abort closing
-        }
-    }
-
-    // We are deleted by InkscapeApplication at this point, so return value doesn't matter.
-    return false;
+    return !_app->destroy_all(false, this);
 }
 
 /**
