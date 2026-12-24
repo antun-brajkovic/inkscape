@@ -238,13 +238,24 @@ void IconComboBox::clear()
     _store->remove_all();
 }
 
-void IconComboBox::set_active_by_id(int const id)
+bool IconComboBox::set_active_by_id(int const id)
 {
     auto [item, pos] = find_by_id(id, true);
     if (item) {
         property_selected().set_value(pos);
+        return true;
     }
+    return false;
 };
+
+bool IconComboBox::set_active_by_pos(unsigned const pos)
+{
+    if (pos < _store->get_n_items()) {
+        property_selected().set_value(pos);
+        return true;
+    }
+    return false;
+}
 
 sigc::signal<void (int)>& IconComboBox::signal_changed() {
     return _signal_current_changed;

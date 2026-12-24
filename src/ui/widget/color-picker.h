@@ -20,6 +20,8 @@
 #include "ui/widget/color-preview.h"
 #include <gtkmm/menubutton.h>
 
+class SPDocument;
+
 namespace Gtk {
 class Builder;
 }
@@ -48,6 +50,7 @@ public:
     void open();
     void close();
     void setTitle(Glib::ustring title);
+    void setDocument(SPDocument *doc);
 
     sigc::connection connectChanged(sigc::slot<void (Colors::Color const &)> slot)
     {
@@ -73,6 +76,7 @@ private:
     std::unique_ptr<ColorPreview> _preview;
     Glib::ustring _title;
     sigc::signal<void (Colors::Color const &)> _changed_signal;
+    SPDocument *  _document = nullptr;
     bool          _undo     = false;
     bool          _updating = false;
     std::shared_ptr<Colors::ColorSet> _colors;

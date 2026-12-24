@@ -377,7 +377,7 @@ PaintSwitchImpl::PaintSwitchImpl(bool support_no_paint, bool support_fill_rule, 
     if (!support_fill_rule) {
         _fill_rule_btn.hide();
     }
-    _color->set(Color(0x000000ff));
+
     auto& types = get_widget<Gtk::Box>(_builder, "types");
 
     // add buttons switching paint mode

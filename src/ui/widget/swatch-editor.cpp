@@ -326,7 +326,7 @@ void SwatchEditor::select_vector(SPGradient* vector) {
     if (vector && vector->hasStops()) {
         color = vector->getFirstStop()->getColor();
     }
-    _color_picker->set_color(color);
+    _colors->set(color);
 
     if (vector) {
         // update if we are not editing the name

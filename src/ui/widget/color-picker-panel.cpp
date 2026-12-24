@@ -47,6 +47,9 @@ public:
     void update_color() {
         if (_color_set && !_color_set->isEmpty()) {
             auto color = _color_set->getAverage();
+            if (!_color_space) {
+                set_color_space(color.getSpace());
+            }
             _preview.setRgba32(color.toRGBA());
             if (_plate) { _plate->set_color(color); }
         }
@@ -118,6 +121,20 @@ public:
         }
         return picker;
     }
+    void set_best_picker_space(std::shared_ptr<Colors::Space::AnySpace> const &space) {
+        auto picker_space = get_best_picker_space(space);
+
+        // This will call set_picker_space in the signal, do not block.
+        if (!picker_space || !_picker_choice.set_active_by_id(picker_space->getId())) {
+            // Fall back to the default best picker because the pref might have gone
+            if (!_picker_choice.set_active_by_id(space->getBestPicker()->getId())) {
+                // Attempt to get the non-saved best picker because the saved picker was unavailable
+                // Set backup when the saved picker is unavailable (if any was even built yet)
+                _picker_choice.set_active_by_pos(0);
+            }
+        }
+
+    }
     void set_last_picker_space(std::shared_ptr<Colors::Space::AnySpace> const &space, std::shared_ptr<Colors::Space::AnySpace> const &picker)
     {
         Preferences::get()->setString(Colors::Picker::prefPathLastPicker(space->getName()), picker->getName());
@@ -126,17 +143,13 @@ public:
     void set_desktop(SPDesktop* dekstop) override;
     void set_document(SPDocument* document) override;
     void set_independent() override;
-    void set_color(const Color& color) override;
     void set_picker_space(std::shared_ptr<Colors::Space::AnySpace> const &space) override;
     void set_color_space(std::shared_ptr<Colors::Space::AnySpace> const &space) override
     {
         if (_color_space != space) {
             _color_space = space;
             _picker_choice.set_sensitive((bool)_color_space);
-            if (auto picker_space = get_best_picker_space(space)) {
-                // This will call set_picker_space in the signal, do not block.
-                _picker_choice.set_active_by_id(picker_space->getId());
-            }
+            set_best_picker_space(space);
         }
     }
     void set_plate_type(PlateType plate) override;
@@ -171,8 +184,8 @@ public:
     IconComboBox _picker_choice = IconComboBox(true, IconComboBox::LabelOnly);
     bool _with_expander = true;
     // color space this picker is working in
-    std::shared_ptr<Colors::Space::AnySpace> _color_space;
     std::shared_ptr<ColorSet> _color_set;
+    std::shared_ptr<Colors::Space::AnySpace> _color_space;
     PlateType _plate_type;
     std::unique_ptr<ColorPage> _page;
     ColorWheel* _plate = nullptr;
@@ -214,10 +227,8 @@ ColorPickerPanelImpl::ColorPickerPanelImpl(PlateType type, std::shared_ptr<Color
     _picker_choice.set_sensitive(false);
     _picker_choice_signal = _picker_choice.signal_changed().connect([this](int id) {
         _picker_choice_signal.block();
-        if (id == -1) {
+        if (id == -1 || !_color_space) {
             // Setup, ignore change signal
-        } else if (!_color_space) {
-            g_error("Tried to set picker space before color space is set");
         } else {
             if (auto picker_space = (_document ? _document->getDocumentCMS().getSpaceById(id)
                                                : Colors::Manager::get().findById(id))) {
@@ -272,11 +283,16 @@ ColorPickerPanelImpl::ColorPickerPanelImpl(PlateType type, std::shared_ptr<Color
     attach(_dropper, 0, ROW_EDIT);
     attach(_frame, 1, ROW_EDIT);
     attach(_picker_choice, 2, ROW_EDIT);
+
+    if (!_color_set->isEmpty()) {
+        update_color();
+    } else {
+        set_color_space(color->getBestSpace());
+    }
 }
 
 void ColorPickerPanelImpl::set_desktop(SPDesktop* dekstop) {
     _tool_changed.disconnect();
-    _cms_space_changed.disconnect();
     _desktop = dekstop;
     if (_desktop) {
         _tool_changed = _desktop->connectEventContextChanged([this](SPDesktop *desktop, UI::Tools::ToolBase *tool) {
@@ -316,10 +332,6 @@ void ColorPickerPanelImpl::set_independent()
     set_document(nullptr);
 }
 
-void ColorPickerPanelImpl::set_color(const Color& color) {
-    _color_set->set(color);
-}
-
 void ColorPickerPanelImpl::set_picker_space(std::shared_ptr<Colors::Space::AnySpace> const &space) {
     switch_page(space, _plate_type);
 }
@@ -332,10 +344,15 @@ void ColorPickerPanelImpl::set_plate_type(PlateType plate) {
 
 void ColorPickerPanelImpl::rebuild_color_space_list()
 {
-    _picker_choice_signal.block();
-
-    auto previous = _picker_choice.get_active_row_id();
+    int previous = _picker_choice.get_active_row_id();
     bool set_previous = false;
+
+    if (previous > -1) {
+        // We block when there was a previous selection, otherwise
+        // our initial value is compromised and it gets confused
+        // if the best new picker is the first one.
+        _picker_choice_signal.block();
+    }
 
     // We need to list color SPACES, not color PICKERS. A picker is the FORM that a color
     // space can use to select its components, and includes settings specifiic to all pickers
@@ -370,12 +387,18 @@ void ColorPickerPanelImpl::rebuild_color_space_list()
         }
     });
 
-    // Put the color space back the way it was by selecting the right id.
     if (set_previous) {
+        // Put the color space back the way it was by selecting the right id.
         _picker_choice.set_active_by_id(previous);
     }
 
-    _picker_choice_signal.unblock();
+    if (previous > -1) {
+        _picker_choice_signal.unblock();
+    } else if (!set_previous && _color_space) {
+        // This means the color space was set before the very first rebuild
+        // or the last selected picker space disapeared for some reason.
+        set_best_picker_space(_color_space);
+    }
 }
 
 void ColorPickerPanelImpl::switch_page(std::shared_ptr<Colors::Space::AnySpace> const &space, PlateType plate_type) {

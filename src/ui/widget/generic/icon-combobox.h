@@ -38,8 +38,9 @@ public:
     void add_separator();
     void clear();
 
-    // Set selected (aka active) item
-    void set_active_by_id(int id);
+    bool set_active_by_id(int const id);
+    bool set_active_by_pos(unsigned const pos);
+
     // Show/hide an item in store
     void set_row_visible(int id, bool visible = true, bool refilter_items = true);
     // Get selected item's ID
