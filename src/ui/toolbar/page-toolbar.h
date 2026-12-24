@@ -15,8 +15,12 @@
 #ifndef INKSCAPE_UI_TOOLBAR_PAGE_TOOLBAR_H
 #define INKSCAPE_UI_TOOLBAR_PAGE_TOOLBAR_H
 
+#include <gtkmm/menubutton.h>
+#include <gtkmm/snapshot.h>
+#include <gtkmm/togglebutton.h>
 #include "svg/svg-box.h"
 #include "toolbar.h"
+#include "ui/widget/generic/snapshot-widget.h"
 #include "ui/operation-blocker.h"
 #include "ui/widget/spinbutton.h"
 
@@ -78,6 +82,8 @@ private:
     void selectionChanged(SPPage *page);
     void selectionModified(SPPage *page);
     void populate_sizes();
+    void updateLinkStates();
+    void updateMarginsUI();
 
     sigc::scoped_connection _doc_connection;
     sigc::scoped_connection _pages_changed;
@@ -86,8 +92,22 @@ private:
 
     Gtk::ComboBoxText &_combo_page_sizes;
     Gtk::Entry *_entry_page_sizes;
+    Gtk::Box &_text_page_margins_box;
     Gtk::Entry &_text_page_margins;
+    Gtk::MenuButton &_text_page_margins_btn;
+    Gtk::ToggleButton &_link_h_v;
+    Gtk::ToggleButton &_link_h;
+    Gtk::ToggleButton &_link_v;
+    Gtk::Label &_label_top;
+    Gtk::Label &_label_bottom;
+    Gtk::Label &_label_left;
+    Gtk::Label &_label_right;
+    Gtk::Label &_label_top_bottom;
+    Gtk::Label &_label_left_right;
+    Gtk::Label &_label_margin;
+    Inkscape::UI::Widget::SnapshotWidget &_link_h_v_deco;
     Gtk::Popover &_margin_popover;
+    Gtk::Popover &_margin_info_popover;
     Gtk::Entry &_text_page_bleeds;
     Gtk::Entry &_text_page_label;
     Gtk::Label &_label_page_pos;
@@ -106,10 +126,23 @@ private:
     UI::Widget::SpinButton &_margin_bottom;
     UI::Widget::SpinButton &_margin_left;
 
+    bool _link_h_v_active = true;
+    bool _link_v_active = true;
+    bool _link_h_active = true;
+
     std::unique_ptr<UI::Widget::UnitTracker> _unit_tracker;
     OperationBlocker _blocker;
+    std::array<std::remove_cv_t<std::pair<Inkscape::UI::Widget::SpinButton &, BoxSide>>, 4UL> const _pairs = std::to_array({std::pair<UI::Widget::SpinButton &, BoxSide>
+         {_margin_top, BoxSide::BOX_TOP},
+         {_margin_right, BoxSide::BOX_RIGHT},
+         {_margin_bottom, BoxSide::BOX_BOTTOM},
+         {_margin_left, BoxSide::BOX_LEFT}
+    });
 
     double _unit_to_size(std::string number, std::string unit_str, std::string const &backup);
+
+    Glib::ustring _linked_icon_name = "entries-linked-symbolic";
+    Glib::ustring _unlinked_icon_name = "entries-unlinked-symbolic";
 };
 
 } // namespace Toolbar
