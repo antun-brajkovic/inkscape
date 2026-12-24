@@ -194,7 +194,7 @@ void FontLister::show_results(Glib::ustring const &search_text)
     if (search_text == "") {
         init_font_families();
         init_default_styles();
-        add_document_fonts_at_top(SP_ACTIVE_DOCUMENT);
+        // add_document_fonts_at_top(SP_ACTIVE_DOCUMENT);
         return;
     }
 
@@ -220,7 +220,7 @@ void FontLister::show_results(Glib::ustring const &search_text)
     }
 
     // selected_fonts_count = count;
-    add_document_fonts_at_top(SP_ACTIVE_DOCUMENT);
+    // add_document_fonts_at_top(SP_ACTIVE_DOCUMENT);
     font_list_store->thaw_notify();
     init_default_styles();
 
@@ -262,7 +262,7 @@ void FontLister::apply_collections(std::set <Glib::ustring>& selected_collection
         // initialize_font_list();
         init_font_families();
         init_default_styles();
-        add_document_fonts_at_top(SP_ACTIVE_DOCUMENT);
+        // add_document_fonts_at_top(SP_ACTIVE_DOCUMENT);
         return;
     }
 
@@ -279,7 +279,7 @@ void FontLister::apply_collections(std::set <Glib::ustring>& selected_collection
         row[font_list.onSystem] = true;
     }
 
-    add_document_fonts_at_top(SP_ACTIVE_DOCUMENT);
+    // add_document_fonts_at_top(SP_ACTIVE_DOCUMENT);
     font_list_store->thaw_notify();
     init_default_styles();
 
@@ -409,6 +409,7 @@ void FontLister::insert_font_family(Glib::ustring const &new_family)
 
 int FontLister::add_document_fonts_at_top(SPDocument *document)
 {
+    return 0;
     if (!document) {
         return 0;
     }
@@ -525,9 +526,9 @@ void FontLister::update_font_list(SPDocument *document)
         }
     }
 
-    int font_data_size = add_document_fonts_at_top(document);
+    // int font_data_size = add_document_fonts_at_top(document);
 
-    font_family_row_update(row_is_system ? font_data_size : 0);
+    font_family_row_update(0);
     // std::cout << "  Out: row: " << current_family_row << "  " << current_family << std::endl;
 
     font_list_store->thaw_notify();
@@ -699,8 +700,9 @@ std::pair<Glib::ustring, Glib::ustring> FontLister::selection_update()
 
     // Need to update font family row too
     // Consider the count of document fonts before setting the start point
-    int font_data_size = add_document_fonts_at_top(SP_ACTIVE_DOCUMENT);
-    font_family_row_update(font_data_size);
+    // int font_data_size = add_document_fonts_at_top(SP_ACTIVE_DOCUMENT);
+    // font_family_row_update(font_data_size);
+    font_family_row_update(0);
 
     std::pair<Glib::ustring, Glib::ustring> ui = ui_from_fontspec(fontspec);
     set_font_family(ui.first);

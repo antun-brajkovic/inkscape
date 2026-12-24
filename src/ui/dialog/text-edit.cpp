@@ -605,7 +605,7 @@ void TextEdit::on_search_entry_changed()
     font_lister->show_results(search_txt);
 
     SPDocument *document = getDesktop()->getDocument();
-    font_lister->add_document_fonts_at_top(document);
+    // font_lister->add_document_fonts_at_top(document);
     font_list->set_model();
 }
 
@@ -621,7 +621,7 @@ void TextEdit::on_reset_button_pressed()
     font_lister->init_font_families();
     font_lister->init_default_styles();
     SPDocument *document = getDesktop()->getDocument();
-    font_lister->add_document_fonts_at_top(document);
+    // font_lister->add_document_fonts_at_top(document);
 }
 
 void TextEdit::change_font_count_label()
