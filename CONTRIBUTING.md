@@ -246,3 +246,5 @@ Submodules / Errors with missing folders
 Make sure you got the submodules code when fetching the code 
 (either by using `--recurse-submodules` on the git clone command or by running `git submodule init && git submodule update --recursive`)
 
+
+Note: If some folders are missing after cloning the repository, check that all required submodules have been initialized and updated.
