@@ -380,7 +380,8 @@ void details::AttributesPanel::add_fill_and_stroke(Parts parts) {
 }
 
 void details::AttributesPanel::transform() {
-    if (!_document || _update.pending() || _tracker->isUpdating()) return;
+    if (!_document || _update.pending() || _tracker->isUpdating())
+        return;
 
     auto scoped(_update.block());
     auto unit = _tracker->getActiveUnit();
