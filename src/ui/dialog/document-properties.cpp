@@ -692,6 +692,48 @@ void DocumentProperties::linkSelectedProfile()
     }
 }
 
+void DocumentProperties::setSelectedOutputProfile()
+{
+    auto document = getDocument();
+    if (!document) return;
+
+    auto iter = _AvailableProfilesList.get_active();
+    if (!iter) return;
+
+    Glib::ustring const file = (*iter)[_AvailableProfilesListColumns.fileColumn];
+    auto profile = Colors::CMS::System::get().getProfile(file.raw());
+    if (!profile || profile->getColorSpace() != cmsSigCmykData) {
+        _output_profile_lbl.set_text(_("Select a CMYK ICC profile to use for PDF output."));
+        return;
+    }
+
+    auto &cms = document->getDocumentCMS();
+    auto name = cms.attachProfileToDoc(file.raw(), ColorProfileStorage::HREF_DATA, Colors::RenderingIntent::AUTO);
+    if (!name) {
+        _output_profile_lbl.set_text(_("Could not attach the selected profile to the document."));
+        return;
+    }
+    auto linked = cms.getColorProfileForSpace(*name);
+    if (!linked || !cms.setOutputProfile(linked)) {
+        _output_profile_lbl.set_text(_("Could not set the selected profile as the output profile."));
+        return;
+    }
+
+    document->ensureUpToDate();
+    DocumentUndo::done(document, RC_("Undo", "Set CMYK Output Profile"), "");
+    updateOutputProfileLabel();
+}
+
+void DocumentProperties::updateOutputProfileLabel()
+{
+    auto document = getDocument();
+    if (!document) return;
+
+    auto profile = document->getDocumentCMS().getOutputProfile();
+    _output_profile_lbl.set_text(profile ? Glib::ustring::compose(_("Output profile: %1"), profile->getName())
+                                         : _("Output profile: None"));
+}
+
 template <typename From, typename To>
 struct static_caster { To * operator () (From * value) const { return static_cast<To *>(value); } };
 
@@ -717,6 +759,7 @@ void DocumentProperties::populate_linked_profiles_box()
         }
         _LinkedProfileModel->splice(0,0,items);
     }
+    updateOutputProfileLabel();
 }
 
 Glib::ustring DocumentProperties::get_data_source(Inkscape::ColorProfile *const &profile) {
@@ -804,8 +847,11 @@ std::pair<bool, std::string> DocumentProperties::get_icc_file()
 void DocumentProperties::removeSelectedProfile(Glib::ustring const &name){ 
     if (auto document = getDocument()) {
         auto& cms = document->getDocumentCMS();
+        if (cms.getOutputProfile() == cms.getColorProfileForSpace(name)) {
+            cms.setOutputProfile(nullptr);
+        }
         auto current = cms.getDocumentColorSpace();
-        if (current && current->getName() == name) {
+        if (current && current->getName() == name.raw()) {
             cms.setDocumentColorSpace(nullptr);
         }
         if (auto colorprofile = cms.getColorProfileForSpace(name)) {
@@ -832,6 +878,9 @@ void DocumentProperties::build_cms()
 
     _link_btn.set_tooltip_text(_("Link Profile"));
     docprops_style_button(_link_btn, INKSCAPE_ICON("list-add"));
+    _output_profile_btn.set_label(_("Set as Output Profile"));
+    _output_profile_btn.set_tooltip_text(_("Embed this CMYK ICC profile and use it for PDF output"));
+    _output_profile_btn.signal_clicked().connect(sigc::mem_fun(*this, &DocumentProperties::setSelectedOutputProfile));
 
     int row = 0;
 
@@ -855,6 +904,10 @@ void DocumentProperties::build_cms()
     _AvailableProfilesList.set_valign(Gtk::Align::CENTER);
     _page_cms->table().attach(_AvailableProfilesList, 0, row, 1, 1);
 
+    _output_profile_btn.set_halign(Gtk::Align::CENTER);
+    _output_profile_btn.set_valign(Gtk::Align::CENTER);
+    _page_cms->table().attach(_output_profile_btn, 1, row, 1, 1);
+
     _link_btn.set_halign(Gtk::Align::CENTER);
     _link_btn.set_valign(Gtk::Align::CENTER);
     _page_cms->table().attach(_link_btn, 2, row, 1, 1);
@@ -876,6 +929,11 @@ void DocumentProperties::build_cms()
 
 
     _page_cms->table().attach(*label_link, 0, row, 3, 1);
+
+    row++;
+
+    _output_profile_lbl.set_halign(Gtk::Align::START);
+    _page_cms->table().attach(_output_profile_lbl, 0, row, 3, 1);
 
     row++;
 
@@ -1731,6 +1789,7 @@ void DocumentProperties::update_current_icc()
 {
     auto document = getDocument();
     if (!document) return;
+    updateOutputProfileLabel();
 
     SPCSSAttr *css = sp_repr_css_attr(document->getRoot()->getRepr(), "style");
     char const *value = sp_repr_css_property(css, "color-interpolation", nullptr);
@@ -1760,7 +1819,7 @@ void DocumentProperties::update_current_icc()
         if(!LPitem) {
             continue;
         }
-        if (LPitem->name == name) {
+        if (LPitem->name.raw() == name) {
             auto new_item = LinkedProfileItem::create(LPitem->name, LPitem->data_source, true);
             _LinkedProfileModel->splice(i, 1, {new_item});
             return;

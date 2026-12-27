@@ -20,9 +20,13 @@
 #include <gtkmm/stackswitcher.h>
 
 #include "desktop.h"
+#include "document.h"
 #include "inkscape.h"
+#include "colors/document-cms.h"
 #include "colors/manager.h"
 #include "colors/spaces/base.h"
+#include "colors/spaces/cms.h"
+#include "object/color-profile.h"
 #include "ui/dialog-events.h"
 #include "ui/icon-loader.h"
 #include "ui/pack.h"
@@ -61,8 +65,55 @@ ColorNotebook::~ColorNotebook()
 
 void ColorNotebook::setDocument(SPDocument *document)
 {
+    _document_modified_connection.disconnect();
+    _output_profile_id.clear();
     _document = document;
-    // XXX Watch for new icc spaces here using the profile tracker
+    if (_document) {
+        _document_modified_connection = _document->connectModified([this](unsigned) {
+            _updateOutputProfilePage();
+        });
+    }
+    _updateOutputProfilePage();
+}
+
+void ColorNotebook::_updateOutputProfilePage()
+{
+    std::string profile_id;
+    std::shared_ptr<Colors::Space::CMS> output_space;
+    if (_document) {
+        auto &cms = _document->getDocumentCMS();
+        if (auto profile = cms.getOutputProfile()) {
+            profile_id = profile->getId();
+            output_space = cms.getSpaceByName(profile->getName());
+            if (!output_space || output_space->getComponentType() != Colors::Space::Type::CMYK) {
+                profile_id.clear();
+                output_space.reset();
+            }
+        }
+    }
+
+    if (profile_id == _output_profile_id) {
+        return;
+    }
+
+    if (_output_profile_page) {
+        if (_book->get_visible_child() == _output_profile_page) {
+            _setCurrentPage(0, true);
+        }
+        _book->remove(*_output_profile_page);
+        _combo->remove_row(_output_profile_page_id);
+        _output_profile_page = nullptr;
+        _output_profile_page_id = -1;
+    }
+
+    _output_profile_id = std::move(profile_id);
+    if (output_space) {
+        _output_profile_page = Gtk::make_managed<ColorPage>(output_space, _colors);
+        auto label = Glib::ustring::compose(_("CMYK (%1)"), output_space->getName());
+        _book->add(*_output_profile_page, "output-profile-cmyk", label);
+        _output_profile_page_id = UI::get_n_children(*_book) - 1;
+        _combo->add_row(output_space->getIcon(), label, _output_profile_page_id);
+    }
 }
 
 void ColorNotebook::set_label(const Glib::ustring& label) {
@@ -103,7 +154,6 @@ void ColorNotebook::_initUI()
             _addPageForSpace(space);
         }
     }
-
     _label = Gtk::make_managed<Gtk::Label>();
     _label->set_visible();
     _label->set_xalign(0);

@@ -364,7 +364,11 @@ else()
     add_library(GTKmm::GTKmm ALIAS GTKmm_LIB)
 endif()
 if(NOT (GTKMM_FOUND AND GLIBMM_FOUND))
-    list(APPEND CMAKE_INSTALL_RPATH "${CMAKE_BINARY_DIR}/deps/lib")
+    # Keep the build-tree dependency path out of installed binaries. The
+    # libraries are installed below in Inkscape's private library directory.
+    install(DIRECTORY "${CMAKE_BINARY_DIR}/deps/lib/"
+        DESTINATION "${CMAKE_INSTALL_LIBDIR}/inkscape"
+        FILES_MATCHING PATTERN "lib*.so*")
 
     # check we can actually build it
     message("To build gtkmm4, you need the packages glslc, mm-common, and libgstreamer-plugins-bad1.0-dev")

@@ -13,6 +13,9 @@
 #ifndef SEEN_SP_COLOR_NOTEBOOK_H
 #define SEEN_SP_COLOR_NOTEBOOK_H
 
+#include <string>
+#include <sigc++/connection.h>
+
 #include <gtkmm/grid.h>         // for Grid
 
 #include "colors/color-set.h"
@@ -30,6 +33,7 @@ class StackSwitcher;
 namespace Inkscape::UI::Widget {
 
 class IconComboBox;
+class ColorPage;
 
 class ColorNotebook
     : public Gtk::Grid
@@ -44,6 +48,7 @@ public:
 protected:
     void _initUI();
     void _addPageForSpace(std::shared_ptr<Colors::Space::AnySpace> space);
+    void _updateOutputProfilePage();
     void setDocument(SPDocument *document);
 
     static void _onPickerClicked(GtkWidget *widget, ColorNotebook *colorbook);
@@ -75,6 +80,10 @@ private:
 
     SPDocument *_document = nullptr;
     sigc::connection _doc_replaced_connection;
+    sigc::connection _document_modified_connection;
+    ColorPage *_output_profile_page = nullptr;
+    std::string _output_profile_id;
+    int _output_profile_page_id = -1;
 };
 
 } // namespace Inkscape::UI::Widget

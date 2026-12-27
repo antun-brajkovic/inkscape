@@ -426,6 +426,28 @@ ColorProfile *DocumentCMS::getColorProfileForSpace(std::shared_ptr<Space::CMS> s
     return nullptr;
 }
 
+ColorProfile *DocumentCMS::getOutputProfile() const
+{
+    auto id = _document->getRoot()->getRepr()->attribute("inkscape:output-profile");
+    return id ? cast<ColorProfile>(_document->getObjectById(id)) : nullptr;
+}
+
+bool DocumentCMS::setOutputProfile(ColorProfile *profile)
+{
+    if (profile) {
+        // The output profile must be linked to this document and describe CMYK.
+        auto linked = getColorProfileForSpace(profile->getName());
+        auto space = getSpaceByName(profile->getName());
+        if (linked != profile || !space || space->getComponentType() != Space::Type::CMYK) {
+            return false;
+        }
+        _document->getRoot()->getRepr()->setAttribute("inkscape:output-profile", profile->getId());
+    } else {
+        _document->getRoot()->getRepr()->setAttribute("inkscape:output-profile", nullptr);
+    }
+    return true;
+}
+
 /**
  * Sets the rendering intent for the given color space in an agnostic way.
  *
