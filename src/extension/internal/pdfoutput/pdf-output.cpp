@@ -12,14 +12,22 @@
 
 #include "pdf-output.h"
 
+#include <glib/gstdio.h>
+
+#include <vector>
+
 #include "build-document.h"
 #include "build-page.h"
+#include "colors/cms/profile.h"
+#include "colors/document-cms.h"
+#include "colors/spaces/cms.h"
 #include "document.h"
 #include "extension/db.h"
 #include "extension/internal/latex-text-renderer.h"
 #include "extension/output.h"
 #include "extension/system.h"
 #include "inkscape-version.h"
+#include "object/color-profile.h"
 #include "object/sp-page.h"
 #include "object/sp-root.h"
 #include "page-manager.h"
@@ -27,6 +35,50 @@
 #include "rdf.h"
 
 namespace Inkscape::Extension::Internal {
+
+namespace {
+
+class TemporaryProfileFile
+{
+public:
+    ~TemporaryProfileFile()
+    {
+        if (!_path.empty()) {
+            g_unlink(_path.c_str());
+        }
+    }
+
+    std::optional<std::string> write(std::vector<unsigned char> const &data)
+    {
+        gchar *filename = nullptr;
+        GError *error = nullptr;
+        auto fd = g_file_open_tmp("inkscape-cmyk-profile-XXXXXX", &filename, &error);
+        if (fd < 0) {
+            g_warning("Couldn't create temporary CMYK profile file: %s", error->message);
+            g_clear_error(&error);
+            return {};
+        }
+        g_close(fd, nullptr);
+
+        if (!g_file_set_contents(filename, reinterpret_cast<char const *>(data.data()),
+                                 static_cast<gssize>(data.size()), &error)) {
+            g_warning("Couldn't write temporary CMYK profile file: %s", error->message);
+            g_unlink(filename);
+            g_clear_error(&error);
+            g_free(filename);
+            return {};
+        }
+
+        _path = filename;
+        g_free(filename);
+        return _path;
+    }
+
+private:
+    std::string _path;
+};
+
+} // namespace
 
 bool PdfOutput::check(Inkscape::Extension::Extension *)
 {
@@ -63,11 +115,44 @@ void PdfOutput::save(Inkscape::Extension::Output *mod, SPDocument *doc, char con
         Glib::ustring::compose("Inkscape %1 (https://inkscape.org)", Inkscape::version_string_without_revision);
     opt.set_creator(creator.c_str());
 
-    // TODO: This API currently doesn't work well for us
-    // opt.set_colorspace(CAPY_DEVICE_CS_CMYK);
-    // opt.set_device_profile(DEVICE_COLORSPACE, icc_profile);
+    TemporaryProfileFile temporary_profile;
+    auto &document_cms = doc->getDocumentCMS();
+    std::shared_ptr<Colors::Space::CMS> output_space;
+    std::shared_ptr<Colors::CMS::Profile> output_profile_data;
+    auto output_profile_id = root->getRepr()->attribute("inkscape:output-profile");
+    auto output_profile = document_cms.getOutputProfile();
+    if (output_profile_id && !output_profile) {
+        g_warning("The document's CMYK output profile is missing or invalid.");
+        throw Inkscape::Extension::Output::save_failed();
+    }
+    if (output_profile) {
+        auto space = document_cms.getSpaceByName(output_profile->getName());
+        auto profile = space ? space->getProfile() : nullptr;
+        if (!space || space->getComponentType() != Colors::Space::Type::CMYK || !profile) {
+            g_warning("The document's CMYK output profile is invalid.");
+            throw Inkscape::Extension::Output::save_failed();
+        }
 
-    auto pdf = PdfBuilder::Document(filename, opt);
+        auto profile_path = temporary_profile.write(profile->dumpData());
+        if (!profile_path) {
+            throw Inkscape::Extension::Output::save_failed();
+        }
+        output_space = space;
+        output_profile_data = profile;
+        opt.set_colorspace(CAPY_DEVICE_CS_CMYK);
+        opt.set_device_profile(CAPY_DEVICE_CS_CMYK, profile_path->c_str());
+    }
+
+    if (mod->get_param_optiongroup_is("PDFversion", "PDF-1.6-CMYK")) {
+        if (!output_space || !output_profile_data) {
+            g_warning("CMYK output intent export requires a valid CMYK output profile in the document.");
+            throw Inkscape::Extension::Output::save_failed();
+        }
+        opt.set_pdfx(CAPY_PDFX_4);
+        opt.set_output_intent(output_profile_data->getName().c_str());
+    }
+
+    auto pdf = PdfBuilder::Document(filename, opt, output_space);
     if (mod->get_param_bool("blurToBitmap")) {
         pdf.set_filter_resolution(mod->get_param_int("resolution"));
     }
@@ -122,6 +207,7 @@ void PdfOutput::save(Inkscape::Extension::Output *mod, SPDocument *doc, char con
         pdf.write();
     } catch (std::exception &ex) {
         g_warning("Couldn't save pdf file: %s", ex.what());
+        throw Inkscape::Extension::Output::save_failed();
     }
 }
 
@@ -134,17 +220,17 @@ void PdfOutput::init()
         "<inkscape-extension xmlns=\"" INKSCAPE_EXTENSION_URI "\">\n"
             "<name>Portable Document Format</name>\n"
             "<id>org.inkscape.output.pdf.capypdf</id>\n"
-            "<param name=\"PDFversion\" gui-text=\"" N_("Restrict to PDF version:") "\" type=\"optiongroup\" appearance=\"combo\" >\n"
+            "<param name=\"PDFversion\" gui-text=\"" N_("Restrict to PDF version:") "\" gui-description=\"" N_("The CMYK output intent uses the document's CMYK profile. Raster images use an RGB profile from their SVG reference or embedded ICC data when available; otherwise they are assumed to be sRGB.") "\" type=\"optiongroup\" appearance=\"combo\" >\n"
                 "<option value='PDF-2.0'>" N_("PDF 2.0") "</option>\n"
-                // No other value is supported at the moment
+                "<option value='PDF-1.6-CMYK'>" N_("PDF 1.6 with CMYK output intent (requires a document CMYK output profile)") "</option>\n"
             "</param>\n"
             "<param name=\"textToPath\" gui-text=\"" N_("Text output options:") "\" type=\"optiongroup\" appearance=\"radio\">\n"
                 "<option value=\"embed\">" N_("Embed fonts") "</option>\n"
                 "<option value=\"paths\">" N_("Convert text to paths") "</option>\n"
                 "<option value=\"LaTeX\">" N_("Omit text in PDF and create LaTeX file") "</option>\n"
             "</param>\n"
-            "<param name=\"blurToBitmap\" gui-text=\"" N_("Rasterize filter effects") "\" type=\"bool\">true</param>\n"
-            "<param name=\"resolution\" gui-text=\"" N_("Resolution for rasterization (dpi):") "\" type=\"int\" min=\"1\" max=\"10000\">96</param>\n"
+            "<param name=\"blurToBitmap\" gui-text=\"" N_("Rasterize filter effects") "\" gui-description=\"" N_("When enabled, filtered objects are rendered as RGB images with alpha at the selected resolution. When disabled, SVG filter effects are omitted from the PDF.") "\" type=\"bool\">true</param>\n"
+            "<param name=\"resolution\" gui-text=\"" N_("Resolution for rasterization (dpi):") "\" gui-description=\"" N_("Resolution used for rasterized filter effects. These RGB images are not converted to the document CMYK profile.") "\" type=\"int\" min=\"1\" max=\"10000\">96</param>\n"
             "<output is_exported='true' priority='4'>\n"
                 "<extension>.pdf</extension>\n"
                 "<mimetype>application/pdf</mimetype>\n"

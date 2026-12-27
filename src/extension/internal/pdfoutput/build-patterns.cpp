@@ -14,6 +14,9 @@
 
 #include <array>
 
+#include "colors/manager.h"
+#include "colors/spaces/cmyk.h"
+#include "colors/spaces/cms.h"
 #include "object/sp-gradient.h"
 #include "object/sp-linear-gradient.h"
 #include "object/sp-mesh-gradient.h"
@@ -287,8 +290,11 @@ std::optional<CapyPDF_PatternId> Document::get_mesh_pattern(SPMeshGradient const
         return {};
     }
 
-    // The first node is given as the color space of the whole gradient
-    auto space = array.nodes[0][0]->color->getSpace();
+    // The first node is given as the color space of the whole gradient.
+    // With a document output profile, transform nodes to its CMYK coordinates.
+    auto space = _output_space && !opacity ? Colors::Manager::get().find(Colors::Space::Type::CMYK)
+                                           : array.nodes[0][0]->color->getSpace();
+    if (!space) return {};
     if (!opacity) {
         color_space = get_colorspace(space);
     }
@@ -313,7 +319,17 @@ std::optional<CapyPDF_PatternId> Document::get_mesh_pattern(SPMeshGradient const
                     coords.emplace_back(p[X]);
                     coords.emplace_back(p[Y]);
                 }
-                colors.push_back(get_color(*patch.getColor(k)->converted(space), opacity));
+                auto patch_color = patch.getColor(k)->converted(space);
+                if (_output_space && !opacity &&
+                    !std::dynamic_pointer_cast<Colors::Space::DeviceCMYK>(patch.getColor(k)->getSpace())) {
+                    if (auto converted = patch.getColor(k)->converted(_output_space)) {
+                        patch_color = Colors::Color(Colors::Space::Type::CMYK, converted->getValues());
+                    } else {
+                        patch_color.reset();
+                    }
+                }
+                if (!patch_color) return {};
+                colors.push_back(get_color(*patch_color, opacity));
             }
 
             shading.add_patch(coords.data(), coords.size(), colors.data(), colors.size());
@@ -362,11 +378,22 @@ std::optional<CapyPDF_FunctionId> Document::get_gradient_function(SPGradientVect
 {
     static auto domain = std::to_array({0.0, 1.0});
     unsigned int stops = vector.stops.size();
-    auto color_space = vector.stops[0].color->getSpace();
-
     if (stops == 0) {
         return {};
     }
+    auto color_space = _output_space ? Colors::Manager::get().find(Colors::Space::Type::CMYK)
+                                     : vector.stops[0].color->getSpace();
+    if (!color_space) return {};
+
+    auto gradient_color = [this, &color_space](Colors::Color const &color) -> std::optional<Colors::Color> {
+        if (_output_space && !std::dynamic_pointer_cast<Colors::Space::DeviceCMYK>(color.getSpace())) {
+            if (auto converted = color.converted(_output_space)) {
+                return Colors::Color(Colors::Space::Type::CMYK, converted->getValues());
+            }
+            return {};
+        }
+        return color.converted(color_space);
+    };
 
     // Update the caller on what the color space should be for this gradient
     if (!opacity) {
@@ -379,9 +406,14 @@ std::optional<CapyPDF_FunctionId> Document::get_gradient_function(SPGradientVect
     std::vector<double> encode;
 
     for (unsigned int i = 0; i < stops - 1 || (i == 0 && stops == 1); i++) {
-        auto c1 = get_color(*vector.stops[i].color->converted(color_space), opacity);
+        auto stop1 = gradient_color(*vector.stops[i].color);
+        auto stop2 = gradient_color(*vector.stops[i + (stops == 1 ? 0 : 1)].color);
+        if (!stop1 || !stop2) {
+            return {};
+        }
+        auto c1 = get_color(*stop1, opacity);
         // A single stop gradient is a swatch, this makes a gradient but it might be better as a Spot Color
-        auto c2 = get_color(*vector.stops[i + (stops == 1 ? 0 : 1)].color->converted(color_space), opacity);
+        auto c2 = get_color(*stop2, opacity);
 
         auto func = capypdf::Type2Function(domain.data(), domain.size(), c1, c2);
         functs.push_back(_gen.add_function(func));
