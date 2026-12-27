@@ -210,6 +210,14 @@ void IconComboBox::add_row(Cairo::RefPtr<Cairo::Surface> image, const Glib::ustr
     _store->append(ListItem::create(id, label, {}, {}, tex));
 }
 
+void IconComboBox::remove_row(int id)
+{
+    auto [item, pos] = find_by_id(id, false);
+    if (item) {
+        _store->remove(pos);
+    }
+}
+
 void IconComboBox::set_active_by_id(int const id)
 {
     auto [item, pos] = find_by_id(id, true);

@@ -366,15 +366,28 @@ capypdf::Color Document::get_color(Colors::Color const &color, std::optional<dou
     capypdf::Color out;
     if (opacity) {
         out.set_gray(*opacity * color.getOpacity());
-    } else if (auto cmyk = std::dynamic_pointer_cast<Colors::Space::DeviceCMYK>(space)) {
+    } else if (std::dynamic_pointer_cast<Colors::Space::DeviceCMYK>(space)) {
         out.set_cmyk(color[0], color[1], color[2], color[3]);
     } else if (auto cms = std::dynamic_pointer_cast<Colors::Space::CMS>(space)) {
+        // Keep explicitly profiled SVG colors in their original ICC space.
         if (auto icc_id = get_icc_profile(cms)) {
             auto vals = color.getValues();
-            out.set_icc(*icc_id, vals.data(), vals.size());
+            out.set_icc(*icc_id, vals.data(), cms->getComponentCount());
         } else {
             g_warning("Couldn't set icc color, icc profile didn't load.");
+            out.set_rgb(0, 0, 0);
         }
+    } else if (_output_space) {
+        if (auto converted = color.converted(_output_space)) {
+            if (auto icc_id = get_icc_profile(_output_space)) {
+                auto vals = converted->getValues();
+                auto channels = _output_space->getComponentCount();
+                out.set_icc(*icc_id, vals.data(), channels);
+                return out;
+            }
+        }
+        g_warning("Couldn't convert color '%s' to the document's CMYK output profile.", color.toString().c_str());
+        out.set_rgb(0, 0, 0);
     } else if (auto rgb = color.converted(Colors::Space::Type::RGB)) {
         out.set_rgb(rgb->get(0), rgb->get(1), rgb->get(2));
     } else {
@@ -404,8 +417,7 @@ std::optional<CapyPDF_IccColorSpaceId> Document::get_icc_profile(std::shared_ptr
 
 CapyPDF_Device_Colorspace Document::get_default_colorspace() const
 {
-    // TODO: Make this return the correct color space (icc, etc) for the document
-    return CAPY_DEVICE_CS_RGB;
+    return _output_space ? CAPY_DEVICE_CS_CMYK : CAPY_DEVICE_CS_RGB;
 }
 
 CapyPDF_Device_Colorspace Document::get_colorspace(std::shared_ptr<Colors::Space::AnySpace> const &space) const

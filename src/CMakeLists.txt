@@ -260,6 +260,10 @@ endif()
 set(BINS_INSTALL_RPATH ${CMAKE_INSTALL_RPATH})
 set(LIBINKSCAPE_INSTALL_RPATH ${CMAKE_INSTALL_RPATH})
 
+# Private libraries installed alongside libinkscape_base (including locally
+# built gtkmm/glibmm) are found relative to this library.
+list(APPEND LIBINKSCAPE_INSTALL_RPATH "${ORIGIN}")
+
 # Binaries must be able to find libinkscape_base
 list(APPEND BINS_INSTALL_RPATH "${ORIGIN}/${INKSCAPE_INSTALL_LIBDIR_RELATIVE_TO_BINDIR}/inkscape")
 

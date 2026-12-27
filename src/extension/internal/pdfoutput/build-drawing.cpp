@@ -96,7 +96,7 @@ GroupContext::GroupContext(Document &doc, Geom::OptRect const &clip, bool soft_m
     if (soft_mask) {
         props.set_CS(CAPY_DEVICE_CS_GRAY);
     } else {
-        // Do groups have a color space?
+        props.set_CS(doc.get_default_colorspace());
     }
     props.set_I(true);  // Isolate from the document
     props.set_K(false); // Do not knock out

@@ -84,7 +84,13 @@ class Document
 {
 public:
     Document(char const *filename, capypdf::DocumentProperties &opt)
+        : Document(filename, opt, {})
+    {}
+
+    Document(char const *filename, capypdf::DocumentProperties &opt,
+             std::shared_ptr<Colors::Space::CMS> output_space)
         : _gen(filename, opt)
+        , _output_space(std::move(output_space))
         , _paint_memory({
               SPAttr::FILL,
               SPAttr::FILL_OPACITY,
@@ -161,6 +167,8 @@ protected:
 
 private:
     capypdf::Generator _gen;
+
+    std::shared_ptr<Colors::Space::CMS> _output_space;
 
     StyleMemory _paint_memory;
 

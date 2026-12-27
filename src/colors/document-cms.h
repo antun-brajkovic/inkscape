@@ -78,6 +78,9 @@ public:
     ColorProfile *getColorProfileForSpace(std::string const &name) const;
     ColorProfile *getColorProfileForSpace(std::shared_ptr<Space::CMS> space) const;
 
+    ColorProfile *getOutputProfile() const;
+    bool setOutputProfile(ColorProfile *profile);
+
     std::vector<std::shared_ptr<Space::CMS>> getSpaces() const;
     std::vector<ColorProfile *> getObjects() const;
 

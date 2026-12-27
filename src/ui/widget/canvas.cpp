@@ -36,6 +36,9 @@
 #include "canvas/util.h"
 #include "colors/cms/transform-surface.h"
 #include "colors/cms/system.h"
+#include "colors/color.h"
+#include "colors/spaces/cms.h"
+#include "colors/document-cms.h"
 #include "desktop.h"
 #include "desktop-events.h"
 #include "display/control/canvas-item-drawing.h"
@@ -43,6 +46,7 @@
 #include "display/control/snap-indicator.h"
 #include "display/drawing.h"
 #include "document.h"
+#include "object/color-profile.h"
 #include "events/canvas-event.h"
 #include "helper/geom.h"
 #include "ui/controller.h"
@@ -1882,7 +1886,79 @@ void Canvas::set_cms_transform()
     // auto surface = get_surface();
     // auto the_monitor = display->get_monitor_at_surface(surface);
 
-    //_cms_transform = Colors::CMS::System::get().getDisplayTransform();
+    auto prefs = Inkscape::Preferences::get();
+    std::shared_ptr<Colors::CMS::Profile> proof;
+    bool softproof = prefs->getBool("/options/softproof/enable", false);
+    bool gamut_warn = prefs->getBool("/options/softproof/gamutwarn", false);
+    int proof_intent = prefs->getIntLimited("/options/softproof/intent", 0, 0, 3);
+    bool proof_bpc = prefs->getBool("/options/softproof/bpc", false);
+
+    if (softproof || gamut_warn) {
+        if (_desktop) {
+            if (auto document = _desktop->getDocument()) {
+                auto &cms = document->getDocumentCMS();
+                if (auto output = cms.getOutputProfile()) {
+                    if (auto space = cms.getSpaceByName(output->getName())) {
+                        proof = space->getProfile();
+                    }
+                }
+            }
+        }
+
+        if (!proof) {
+            auto uri = prefs->getString("/options/softproof/uri");
+            if (!uri.empty()) {
+                proof = Colors::CMS::System::get().getProfile(uri);
+            }
+        }
+    }
+
+    gamut_warn = gamut_warn && static_cast<bool>(proof);
+    std::vector<double> gamut_warn_color{0.0, 1.0, 0.0};
+    if (auto parsed = Colors::Color::parse(prefs->getString("/options/softproof/gamutcolor"))) {
+        if (auto rgb = parsed->converted(Colors::Space::Type::RGB)) {
+            gamut_warn_color = rgb->getValues();
+        }
+    }
+
+    auto transform = Colors::CMS::System::get().getDisplayTransform(
+        proof, proof_intent, proof_bpc, softproof, gamut_warn, std::move(gamut_warn_color));
+    _cms_active = static_cast<bool>(transform);
+    _cms_transform = transform;
+}
+
+void Canvas::set_desktop(SPDesktop *desktop)
+{
+    _desktop_document_connection.disconnect();
+    _document_modified_connection.disconnect();
+    _desktop = desktop;
+    if (!_desktop) {
+        set_cms_transform();
+        return;
+    }
+
+    auto refresh_document_connection = [this] {
+        _document_modified_connection.disconnect();
+        if (_desktop) {
+            if (auto document = _desktop->getDocument()) {
+                _document_modified_connection = document->connectModified([this](unsigned) {
+                    auto previous = _cms_transform;
+                    set_cms_transform();
+                    if (_drawing && previous != _cms_transform) {
+                        redraw_all();
+                    }
+                });
+            }
+        }
+        set_cms_transform();
+        if (_drawing) {
+            redraw_all();
+        }
+    };
+
+    _desktop_document_connection = _desktop->connectDocumentReplaced(
+        [refresh_document_connection](SPDesktop *, SPDocument *) { refresh_document_connection(); });
+    refresh_document_connection();
 }
 
 // Change cursor
@@ -2480,7 +2556,9 @@ void CanvasPrivate::paint_single_buffer(Cairo::RefPtr<Cairo::ImageSurface> const
     // the user will apply an RGB transform to color correct their screen. This happens now, so the
     // drawing plus all other canvas items (selection boxes, handles, etc) are also color corrected.
     if (rd.cms_transform) {
-        rd.cms_transform->do_transform(surface->get_width(), surface->get_height(), surface->get_data(), surface->get_data(), surface->get_stride(), surface->get_stride());
+        rd.cms_transform->do_transform_8bit(surface->get_width(), surface->get_height(),
+                                            surface->get_data(), surface->get_data(),
+                                            surface->get_stride(), surface->get_stride());
     }
 
     // Paint over newly drawn content with a translucent random colour.

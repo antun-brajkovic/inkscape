@@ -102,6 +102,8 @@ private:
     void  populate_linked_profiles_box();
     Glib::ustring  get_data_source(Inkscape::ColorProfile *const &profile);
     void  linkSelectedProfile();
+    void  setSelectedOutputProfile();
+    void  updateOutputProfileLabel();
     void  removeSelectedProfile(Glib::ustring const &name);
     void  onColorProfileSelectRow();
     void  populate_script_lists();
@@ -154,6 +156,8 @@ private:
     UI::Widget::PageProperties* _page;
     //---------------------------------------------------------------
     Gtk::Button         _link_btn;
+    Gtk::Button         _output_profile_btn;
+    Gtk::Label          _output_profile_lbl;
     Gtk::Button         _warning_add_btn;
     Gtk::Label          _warning_lbl;
     Gtk::Box            _warning_box;

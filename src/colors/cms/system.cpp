@@ -15,6 +15,7 @@
 
 #include "io/resource.h"
 #include "profile.h"
+#include "transform-color.h"
 #include "transform-surface.h"
 
 // clang-format off
@@ -39,6 +40,7 @@ System::System()
     _prefs_observer = prefs->createObserver("/options/displayprofile", [this]() {
         _display_profile.reset();
         _display_transform.reset();
+        _display_intent = -1;
     });
 }
 
@@ -269,37 +271,75 @@ const std::shared_ptr<Profile> &System::getProfile(std::string const &name) cons
  *
  * Transform immutably shared between System and Canvas.
  */
-const std::shared_ptr<TransformSurface> &System::getDisplayTransform()
+const std::shared_ptr<TransformSurface> &System::getDisplayTransform(std::shared_ptr<Profile> proof,
+                                                                      int proof_intent,
+                                                                      bool proof_bpc,
+                                                                      bool softproof,
+                                                                      bool gamut_warn,
+                                                                      std::vector<double> gamut_warn_color)
 {
     bool need_to_update = false;
 
     Inkscape::Preferences *prefs = Inkscape::Preferences::get();
-    bool display = prefs->getIntLimited("/options/displayprofile/enabled", false);
+    bool display = prefs->getBool("/options/displayprofile/enable", false);
     int display_intent = prefs->getIntLimited("/options/displayprofile/intent", 0, 0, 3);
 
-    if (_display != display || _display_intent != display_intent) {
+    auto proof_id = proof ? proof->getId() : std::string{};
+    if (_display != display || _display_intent != display_intent || _proof_profile_id != proof_id ||
+        _proof_intent != proof_intent || _proof_bpc != proof_bpc || _softproof != softproof ||
+        _gamut_warn != gamut_warn || _gamut_warn_color != gamut_warn_color) {
         need_to_update = true;
         _display = display;
         _display_intent = display_intent;
+        _proof_profile_id = proof_id;
+        _proof_intent = proof_intent;
+        _proof_bpc = proof_bpc;
+        _softproof = softproof;
+        _gamut_warn = gamut_warn;
+        _gamut_warn_color = gamut_warn_color;
     }
 
     auto display_profile = display ? getDisplayProfile(need_to_update) : nullptr;
 
     if (need_to_update) {
-        if (display_profile) {
-            // No High bit depths here! Just low resolution gamma curved sRGB.
-            // TODO: Replace with something with a better gammut and depth.
+        auto intent_from_index = [](int index, bool black_point_compensation) {
+            switch (index) {
+                case 1:
+                    return black_point_compensation ? RenderingIntent::RELATIVE_COLORIMETRIC
+                                                    : RenderingIntent::RELATIVE_COLORIMETRIC_NOBPC;
+                case 2: return RenderingIntent::SATURATION;
+                case 3: return RenderingIntent::ABSOLUTE_COLORIMETRIC;
+                default: return RenderingIntent::PERCEPTUAL;
+            }
+        };
+        if (display_profile || proof) {
+            // Canvas pixels are 8-bit sRGB. TransformSurface applies proofing
+            // before converting to the monitor profile (or sRGB if disabled).
+            auto srgb = Profile::create_srgb();
             TransformSurface::Format in = {
-                .profile = Profile::create_srgb(),
-                .byte_count = sizeof(char), // Char 8 per channel
+                .profile = srgb,
+                .byte_count = gamut_warn ? sizeof(uint16_t) : sizeof(char),
                 .integral = true,
             };
             TransformSurface::Format out = {
-                .profile = display_profile,
-                .byte_count = sizeof(char),
+                .profile = display_profile ? display_profile : srgb,
+                .byte_count = gamut_warn ? sizeof(uint16_t) : sizeof(char),
                 .integral = true,
             };
-            _display_transform = std::make_shared<TransformSurface>(in, out);
+            _display_transform = std::make_shared<TransformSurface>(
+                in, out, intent_from_index(display_intent, true), proof,
+                intent_from_index(proof_intent, proof_bpc), gamut_warn, softproof);
+            if (gamut_warn && _display_transform) {
+                if (gamut_warn_color.size() < 3) {
+                    gamut_warn_color = {0.0, 1.0, 0.0};
+                }
+                auto alarm = std::vector<double>(gamut_warn_color.begin(), gamut_warn_color.begin() + 3);
+                if (display_profile) {
+                    TransformColor to_display(srgb, display_profile, intent_from_index(display_intent, true));
+                    to_display.do_transform(alarm);
+                }
+                _display_transform->set_gamut_warn_color(alarm);
+            }
         } else {
             _display_transform = nullptr;
         }
