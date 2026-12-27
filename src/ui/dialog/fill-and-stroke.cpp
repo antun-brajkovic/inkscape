@@ -39,6 +39,7 @@
 #include "ui/widget/recolor-art-manager.h"
 #include "ui/widget/stroke-style.h"
 #include "ui/dialog/dialog-container.h"
+#include "util/signal-blocker.h"
 
 
 namespace Inkscape::UI::Dialog {
@@ -351,7 +352,7 @@ void FillAndStroke::_ConnectPaintSignals(UI::Widget::PaintSwitch *paint_switch, 
 void FillAndStroke::_updateFromSelection()
 {
     if (!getDesktop()) return;
-    [[maybe_unused]] auto scoped = _cms_space_dropdown.block();
+    auto scoped = SignalBlocker{_cms_space_dropdown};
 
     _ignore_updates = true;
 
@@ -478,8 +479,9 @@ void FillAndStroke::documentReplaced()
 {
     _cms_space_changed.disconnect();
 
-    auto document = getDesktop() ? getDesktop()->getDocument() : nullptr;
+    auto document = getDocument();
     if (document) {
+
         _cms_space_changed = document->getDocumentCMS().connectChanged([this]() {
             rebuild_color_space_list();
         });
