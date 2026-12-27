@@ -34,12 +34,15 @@
 #include "inkscape-window.h"
 #include "object/color-profile.h"
 #include "object/sp-guide.h"
+#include "object/sp-item.h"
 #include "object/sp-root.h"
 #include "object/sp-script.h"
 #include "page-manager.h"
 #include "rdf.h"
 #include "selection.h"
 #include "streq.h"
+#include "style.h"
+#include "style-internal.h"
 #include "ui/dialog/choose-file-utils.h"
 #include "ui/dialog/choose-file.h"
 #include "ui/icon-loader.h"
@@ -113,6 +116,74 @@ private:
 } // namespace Widget
 
 namespace Dialog {
+
+namespace {
+
+bool convert_document_colors(SPObject *object, std::shared_ptr<Colors::Space::AnySpace> const &target)
+{
+    bool converted_all = true;
+    bool style_changed = false;
+
+    if (object->style) {
+        auto convert_color = [&](SPIColor &color) {
+            if (!color.set || color.currentcolor) return;
+            auto converted = color.getColor().converted(target);
+            if (converted) {
+                color.setColor(*converted);
+                style_changed = true;
+            } else {
+                converted_all = false;
+            }
+        };
+
+        // Convert `color` too, so objects using currentColor keep their meaning.
+        convert_color(object->style->color);
+        convert_color(object->style->stop_color);
+    }
+
+    if (auto item = cast<SPItem>(object); item && item->style) {
+        auto convert_paint = [&](SPIPaint &paint) {
+            // Paint servers are handled through their own objects, including
+            // gradient stops and items inside patterns.
+            if (!paint.set || !paint.isColor() || paint.paintSource != SP_CSS_PAINT_ORIGIN_NORMAL) return;
+            auto converted = paint.getColor().converted(target);
+            if (converted) {
+                paint.setColor(*converted);
+                style_changed = true;
+            } else {
+                converted_all = false;
+            }
+        };
+        convert_paint(item->style->fill);
+        convert_paint(item->style->stroke);
+    }
+
+    if (style_changed && object->style) {
+        object->style->write();
+        object->updateRepr();
+    }
+
+    // Filter primitives store these colors as presentation attributes instead
+    // of SPStyle properties.
+    if (auto repr = object->getRepr()) {
+        for (auto attr : {"flood-color", "lighting-color"}) {
+            if (auto value = repr->attribute(attr)) {
+                auto color = Colors::Color::parse(value);
+                if (!color) continue;
+                auto converted = color->converted(target);
+                if (converted) repr->setAttribute(attr, converted->toString());
+                else converted_all = false;
+            }
+        }
+    }
+
+    for (auto child = object->firstChild(); child; child = child->getNext()) {
+        converted_all = convert_document_colors(child, target) && converted_all;
+    }
+    return converted_all;
+}
+
+} // namespace
 
 static constexpr int SPACE_SIZE_X = 15;
 static constexpr int SPACE_SIZE_Y = 10;
@@ -798,8 +869,8 @@ void DocumentProperties::confirmation_dialog(bool is_reset, Glib::RefPtr<LinkedP
     std::string header = is_reset ? _("Reset Document Color Space to sRGB ?"): _("Change document color space?");
     std::string reset_convert = is_reset ? _("Reset") : _("Convert");
     auto dialog = Gtk::AlertDialog::create(header);
-    dialog->set_detail(_("All colors in the document will be converted. "
-                         "Some conversions can't be undone exactly."));
+    dialog->set_detail(_("Explicit object colors, gradient stops, and filter color attributes will be converted using the selected ICC profile. "
+                         "Colors in embedded images are not converted. Some conversions can't be undone exactly."));
     dialog->set_buttons({_("Cancel"), reset_convert});
     dialog->set_cancel_button(0);
     dialog->set_default_button(1);
@@ -810,9 +881,23 @@ void DocumentProperties::confirmation_dialog(bool is_reset, Glib::RefPtr<LinkedP
         try {
             int button = dialog->choose_finish(result);
             if (button == 1) {
-                auto &cms = getDocument()->getDocumentCMS();
+                auto document = getDocument();
+                if (!document) return;
+                auto &cms = document->getDocumentCMS();
                 auto profile = cms.findSvgColorSpace(is_reset ? "" : item->name);
+                if (!profile) return;
+
+                if (!convert_document_colors(document->getRoot(), profile)) {
+                    auto warning = Gtk::AlertDialog::create(
+                        _("Some colors could not be converted. The document may contain a mix of color spaces."));
+                    if (auto window = dynamic_cast<Gtk::Window *>(get_root())) warning->show(*window);
+                }
                 cms.setDocumentColorSpace(profile);
+                document->ensureUpToDate();
+                DocumentUndo::done(document,
+                                   is_reset ? RC_("Undo", "Convert document colors to sRGB")
+                                            : RC_("Undo", "Convert document colors"),
+                                   INKSCAPE_ICON("color-management"));
             }
         } catch (GtkDialogError const &) {
         }
