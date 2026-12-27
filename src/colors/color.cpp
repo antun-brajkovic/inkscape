@@ -17,6 +17,7 @@
 
 #include "colors/manager.h"
 #include "spaces/base.h"
+#include "spaces/cms.h"
 #include "spaces/components.h"
 
 namespace Inkscape::Colors {
@@ -317,6 +318,8 @@ std::optional<Color> Color::parse(char const *value, bool forgiving)
 /**
  * Create an optional color, if possible, from the given string.
  *
+ * Does not support CMS color spaces.
+ *
  * @arg value     - The string to parse
  * @arg forgiving - If true, allows inputs which would normally not be accepted
  *                  this is useful for user input which can be variable.
@@ -327,11 +330,9 @@ std::optional<Color> Color::parse(std::string const &value, bool forgiving)
     std::string cms_name;
     std::vector<double> values;
     std::vector<double> fallback;
-    if (Parsers::get().parse(value, space_type, cms_name, values, fallback)) {
-        return ifValid(space_type, std::move(values));
-    }
-    if (forgiving && ForgivingParsers::get().parse(value, space_type, cms_name, values, fallback)) {
-        return ifValid(space_type, std::move(values));
+    if (Manager::get().parse(value, forgiving, space_type, cms_name, values, fallback)) {
+        if (cms_name.empty())
+            return ifValid(space_type, std::move(values));
     }
     // Couldn't be parsed as a color at all
     return {};

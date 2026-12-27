@@ -48,6 +48,8 @@ SCALABLE_ONLY_ICONS = {
     'color-selector-cmyk',
     'color-selector-okhsl',
     'color-selector-rgb',
+    'color-selector-linear-rgb',
+    'color-selector-gray',
     'color-wheel',
     'out-of-gamut-icon',
 }

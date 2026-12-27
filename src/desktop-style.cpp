@@ -23,7 +23,9 @@
 
 #include "colors/color.h"
 #include "colors/color-set.h"
+#include "colors/document-cms.h"
 #include "desktop.h"
+#include "document.h"
 #include "filter-chemistry.h"
 #include "inkscape.h"
 #include "selection.h"
@@ -71,7 +73,7 @@ static bool isTextualItem(SPObject const *obj)
  * Set color on selection on desktop.
  */
 void
-sp_desktop_set_color(SPDesktop *desktop, Color const &color, bool is_relative, bool fill)
+sp_desktop_set_color(SPDesktop *desktop, Color color, bool is_relative, bool fill)
 {
     /// \todo relative color setting
     if (is_relative) {
@@ -79,12 +81,35 @@ sp_desktop_set_color(SPDesktop *desktop, Color const &color, bool is_relative, b
         return;
     }
 
-    SPCSSAttr *css = sp_repr_css_attr_new();
-    sp_repr_css_set_property_string(css, fill ? "fill" : "stroke", color.toString(false));
-    sp_repr_css_set_property_double(css, fill ? "fill-opacity" : "stroke-opacity", color.getOpacity());
-    sp_desktop_set_style(desktop, css);
+    // Color is stored as two parts e.g. fill/fill-opacity, if you want to store
+    // the color as a single attribute you must not steal the opacity and check
+    // the output is not an icc-color as this doesn't support internal opacity.
+    double opacity = color.stealOpacity();
 
-    sp_repr_css_attr_unref(css);
+    // Objects must be split into their interpolation spaces so colors can be set
+    // correctly into the objects in the right format and not all as one format.
+    std::map<std::shared_ptr<Colors::Space::AnySpace>,ObjectSet> spaces;
+
+    for (auto item : desktop->getSelection()->items()) {
+        auto space = item->getColorSpace();
+            spaces[space].add(item);
+    }
+
+    // Write first seen space, this isn't the best decision possible.
+    bool write_current = true;
+
+    for (auto& [space, objects] : spaces) {
+        auto color_str = color.converted(space)->toString();
+
+        // We could construct these in the loop above
+
+        SPCSSAttr *css = sp_repr_css_attr_new();
+        sp_repr_css_set_property_string(css, fill ? "fill" : "stroke", color_str);
+        sp_repr_css_set_property_double(css, fill ? "fill-opacity" : "stroke-opacity", opacity);
+        sp_desktop_set_style(&objects, desktop, css, true, write_current, false);
+        sp_repr_css_attr_unref(css);
+        write_current = false;
+    }
 }
 
 /**
@@ -211,8 +236,7 @@ sp_desktop_set_style(Inkscape::ObjectSet *set, SPDesktop *desktop, SPCSSAttr *cs
         // Update item type's current style for all seleted item types
         // Remap some item type names (for tools that can create more than one item type)
         static const std::unordered_map<std::string, const char*> item_type_map = {
-            {"circle", "arc"},
-            {"polygon", "star"},
+
             {"text-flow", "text"},
             {"group", nullptr}
         };

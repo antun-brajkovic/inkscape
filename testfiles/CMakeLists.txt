@@ -70,7 +70,6 @@ set(TEST_SOURCES
     colors/cms-system-test
     colors/document-cms-test
     colors/dragndrop-test
-    colors/color-set-test
     colors/xml-color-test
     object/color-profile-test
     uri-test
@@ -203,6 +202,7 @@ get_color_unit_lib()
 add_unit_tests(TEST_SOURCES "colors/cms-profile-test.cpp"
                             "colors/cms-transform-color-test.cpp"
                             "colors/cms-transform-surface-test.cpp"
+                            "colors/color-set-test.cpp"
                             "colors/color-test.cpp"
                             "colors/gamut-test.cpp"
                             "colors/manager-test.cpp"

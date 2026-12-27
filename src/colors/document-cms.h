@@ -49,8 +49,8 @@ public:
 
     DocumentCMS(SPDocument *document);
 
-    std::optional<Color> parse(char const *value) const;
-    std::optional<Color> parse(std::string const &value) const;
+    std::optional<Color> parse(char const *value, bool forgiving = false, bool bad_cms = true) const;
+    std::optional<Color> parse(std::string const &value, bool forgiving = false, bool bad_cms = true) const;
 
     std::shared_ptr<Space::CMS> addProfileURI(std::string uri, std::string name, RenderingIntent intent);
     std::shared_ptr<Space::CMS> addProfile(std::shared_ptr<CMS::Profile> profile, std::string name,
@@ -73,7 +73,6 @@ public:
 
     std::shared_ptr<Space::CMS> getSpaceByName(std::string const &name) const;
     std::shared_ptr<Space::CMS> getSpaceByProfileId(std::string const &id, RenderingIntent intent) const;
-    std::shared_ptr<Space::CMS> getSpaceById(int id) const;
 
     ColorProfile *getColorProfileForSpace(std::string const &name) const;
     ColorProfile *getColorProfileForSpace(std::shared_ptr<Space::CMS> space) const;
@@ -82,6 +81,7 @@ public:
     std::vector<ColorProfile *> getObjects() const;
 
     std::shared_ptr<Space::AnySpace> findSvgColorSpace(std::string const &input) const;
+    std::shared_ptr<Space::AnySpace> getSpaceById(int id) const;
 
     std::shared_ptr<Space::AnySpace> getDocumentColorSpace() const;
     bool setDocumentColorSpace(std::shared_ptr<Space::AnySpace> const &space);
@@ -97,8 +97,11 @@ private:
     sigc::signal<void()> _changed_signal;
 
     mutable std::shared_ptr<Space::AnySpace> _document_space;
-    mutable std::map<std::string, std::shared_ptr<Space::CMS>> _spaces_by_name;
-    mutable std::map<std::pair<std::string, RenderingIntent>, std::shared_ptr<Space::CMS>> _spaces_by_profile_id;
+    std::map<std::string, std::shared_ptr<Space::CMS>> _spaces_by_name;
+    std::map<std::pair<std::string, RenderingIntent>, std::shared_ptr<Space::CMS>> _spaces_by_profile_id;
+
+    // Bad spaces allow space names to be remembered, but not attached
+    mutable std::map<std::string, std::shared_ptr<Space::CMS>> _bad_spaces_cache;
 
 protected:
     friend class ColorProfileLink;

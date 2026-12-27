@@ -175,6 +175,16 @@ std::shared_ptr<Picker> Manager::findPicker(Space::Type type) const
     return it != _pickers.end() ? *it : nullptr;
 }
 
+/**
+ * Parse a w3c standard color using the strict and forgiving parsers.
+ */
+bool Manager::parse(std::string const &input, bool forgiving,
+           Space::Type &type, std::string &cms, std::vector<double> &values, std::vector<double> &fallback) const
+{
+    return Parsers::get().parse(input, type, cms, values, fallback) ||
+        (forgiving && ForgivingParsers::get().parse(input, type, cms, values, fallback));
+}
+
 } // namespace Inkscape::Colors
 
 /*
