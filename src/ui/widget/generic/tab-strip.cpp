@@ -2,6 +2,10 @@
 
 #include "tab-strip.h"
 
+#include <2geom/point.h>
+#include <gdkmm/rgba.h>
+#include <gtkmm/overlay.h>
+#include <gtkmm/snapshot.h>
 #include <numeric>
 #include <ranges>
 #include <gdkmm/surface.h>
@@ -18,6 +22,7 @@
 #include "ui/containerize.h"
 #include "ui/popup-menu.h"
 #include "ui/util.h"
+#include "ui/widget/generic/snapshot-widget.h"
 #include "util/value-utils.h"
 
 #define BUILD(name) name{UI::get_widget<std::remove_reference_t<decltype(name)>>(builder, #name)}
@@ -50,7 +55,9 @@ constexpr int MARGIN = 4;
 /// A purely visual version of a Tab that is used as a dummy during drag-and-drop.
 struct SimpleTab : Gtk::Widget
 {
+    Gtk::Overlay _namebox;
     Gtk::Label _name;
+    SnapshotWidget _fadegradient;
     Gtk::Button _close;
     Gtk::Image _handle;
     Gtk::Image _icon;
@@ -88,8 +95,44 @@ struct SimpleTab : Gtk::Widget
 
         _handle.insert_at_end(*this);
         _icon.insert_at_end(*this);
-        _name.insert_at_end(*this);
+        _namebox.set_child(_name);
+        _name.set_opacity(0);
+        _namebox.add_overlay(_fadegradient);
+        _namebox.insert_at_end(*this);
+
+        // sync name and fadegradient (snapshot) state
+        _name.signal_state_flags_changed().connect([this](Gtk::StateFlags){
+            _fadegradient.queue_draw();
+        });
+
+        _fadegradient.set_snapshot_func([this](const Glib::RefPtr<Gtk::Snapshot>& snapshot, int width, int height) {
+            // take snapshot of label and mask it with gradient
+            gtk_snapshot_push_mask(snapshot->gobj(), GSK_MASK_MODE_ALPHA);
+            // still fade inactive tabs a bit when needed
+            auto closebtn_size = _close.get_visible() ? _close.measure(Gtk::Orientation::HORIZONTAL, -1).sizes.natural : MARGIN;
+            if (width - closebtn_size + MARGIN >= _name.measure(Gtk::Orientation::HORIZONTAL, -1).sizes.minimum) {
+                snapshot->append_color(Gdk::RGBA(0, 0, 0), Gdk::Graphene::Rect(0, 0, width, height)); // sufficient space, no fade
+            } else {
+                double start = (width - 1.5 * closebtn_size) / width;
+                double end = (width - 0.5 * closebtn_size) / width;
+                auto gradient = create_cubic_gradient(
+                        Gdk::RGBA(0, 0, 0), Gdk::RGBA(0, 0, 0, 0), Geom::Point(start, 0), Geom::Point(end, 0),
+                        Geom::Point(start, 0), Geom::Point(end, 1), 2);
+                gtk_snapshot_append_linear_gradient(snapshot->gobj(), Gdk::Graphene::Rect(0, 0, width, height).gobj(),
+                        Gdk::Graphene::Point(0.0, 0.0).gobj(), Gdk::Graphene::Point(width, 0.0).gobj(), gradient.data(),
+                        gradient.size());
+            }
+            gtk_snapshot_pop(snapshot->gobj());
+            auto name_snap = Gtk::Snapshot::create();
+            _name.set_opacity(1);
+            _namebox.snapshot_child(_name, name_snap);
+            gtk_snapshot_append_node(snapshot->gobj(), gtk_snapshot_to_node(name_snap->gobj()));
+            gtk_snapshot_pop(snapshot->gobj());
+            _name.set_opacity(0);
+        });
+
         _close.insert_at_end(*this);
+
         containerize(*this);
         set_name("SimpleTab");
         set_overflow(Gtk::Overflow::HIDDEN);
@@ -122,8 +165,7 @@ struct SimpleTab : Gtk::Widget
 
     void update(bool is_active) {
         _close.set_visible(_show_close_btn && is_active);
-
-        _name.set_visible(
+        _namebox.set_visible(
             _show_labels != TabStrip::ShowLabels::Never && (_show_labels == TabStrip::ShowLabels::Always || (_show_labels == TabStrip::ShowLabels::ActiveOnly && is_active))
         );
     }
@@ -136,7 +178,7 @@ struct SimpleTab : Gtk::Widget
             // let the tab shrink to roughly half the icon size (if we really open a lot of dialogs)
             min = icon_size / 2;
             // more generous natural size: twice the icon size; that's what we use when there is space
-            nat =  orientation == Gtk::Orientation::VERTICAL || _name.get_visible() ? icon_size : icon_size * 2;
+            nat =  orientation == Gtk::Orientation::VERTICAL || _namebox.get_visible() ? icon_size : icon_size * 2;
 
             // for vert measurements: all elements are in one row, so just use icon size
             if (orientation == Gtk::Orientation::VERTICAL) return;
@@ -148,8 +190,8 @@ struct SimpleTab : Gtk::Widget
             nat += sizes.natural + MARGIN;
         }
         // same for labels
-        if (_name.get_visible()) {
-            auto [sizes, baselines] = _name.measure(orientation);
+        if (_namebox.get_visible()) {
+            auto [sizes, baselines] = _namebox.measure(orientation);
             // do not inflate min size, so that labels can collapse to nothing and become hidden
             nat += sizes.natural + MARGIN;
         }
@@ -196,12 +238,14 @@ struct SimpleTab : Gtk::Widget
                 _close.set_opacity(1);
                 width -= close_w + MARGIN;
             }
+        } else {
+            close_w = MARGIN;
         }
 
-        // text label, if any
-        if (_name.get_visible()) {
-            auto name_w = _name.measure(Gtk::Orientation::HORIZONTAL, -1).sizes.natural;
-            auto opacity = _name.get_opacity();
+        // namebox contains the text label, and tucks underneath the close button for the gradient effect
+        if (_namebox.get_visible()) {
+            auto namebox_w = _namebox.measure(Gtk::Orientation::HORIZONTAL, -1).sizes.natural;
+            auto opacity = _namebox.get_opacity();
             auto delta = width - MARGIN - icon_w;
             bool show_label = true;
             // do we have enough space to show some text?
@@ -212,20 +256,20 @@ struct SimpleTab : Gtk::Widget
                 show_label = false;
             }
             if (show_label) {
-                _name.set_opacity(1);
+                _namebox.set_opacity(1);
                 width -= MARGIN;
                 x += MARGIN;
-                int w = std::min(width, name_w);
-                _name.size_allocate(Gtk::Allocation(x, y, w, height), -1);
+                int w = std::min(width, namebox_w) + close_w; // ensure namebox overlaps close button
+                _namebox.size_allocate(Gtk::Allocation(x, y, w, height), -1);
                 x += w;
                 width -= w;
             }
             else {
                 // not enough space - hide text using 0 opacity (cannot use visibility; it would trigger re-alloc)
-                _name.set_opacity(0);
+                _namebox.set_opacity(0);
                 // move the label out of the way so it doesn't interfere with the close button;
                 // do not size it to 0, gtk doesn't like that and complains
-                _name.size_allocate(Gtk::Allocation(MARGIN, y, 10, height), -1);
+                _namebox.size_allocate(Gtk::Allocation(MARGIN, y, 10, height), -1);
                 center_icon = true;
             }
         }
