@@ -10,6 +10,7 @@ For user-facing documentation, please refer to the [Inkscape website](https://in
 <!-- docs/ -->
 - [Compiling Inkscape](./building/readme.md)
 - [Style guide for developer documentation](./documentation_style.md)
+- [SVG and CMYK limits in PDF export](./cmyk-pdf-export.md)
 - [Developing Inkscape with Visual Studio Code on Windows](./vscode/readme.md)
 
 
