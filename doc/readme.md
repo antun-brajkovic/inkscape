@@ -15,5 +15,4 @@ For user-facing documentation, please refer to the [Inkscape website](https://in
 
 
 Some short-lived or historical content can be found in the [Inkscape wiki](https://wiki.inkscape.org/).
-
-TODO: We are currently working on moving content all relevant long-lived developer documentation from the Wiki to here in the Git repository.
+TODO: We are currently working on moving all relevant long-lived developer documentation from the Wiki to this Git repository.
