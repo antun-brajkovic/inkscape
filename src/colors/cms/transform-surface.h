@@ -9,6 +9,7 @@
 #define SEEN_COLORS_CMS_TRANSFORM_SURFACE_H
 
 #include <array>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <vector>
@@ -86,7 +87,8 @@ public:
                      RenderingIntent intent = RenderingIntent::PERCEPTUAL,
                      std::shared_ptr<Profile> const &proof = nullptr,
                      RenderingIntent proof_intent = RenderingIntent::AUTO,
-                     bool gamut_warn = false)
+                     bool gamut_warn = false,
+                     bool softproof = true)
         : Transform(proof
                         ? cmsCreateProofingTransformTHR(
                               get_context(), input.profile->getHandle(),
@@ -94,7 +96,9 @@ public:
                               output.profile->getHandle(),
                               lcms_color_format(output.profile, output.byte_count, !output.integral, alpha_mode(false, output.has_alpha)),
                               proof->getHandle(), lcms_intent(intent), lcms_intent(proof_intent),
-                              (input.has_alpha && output.has_alpha ? cmsFLAGS_COPY_ALPHA : 0) | cmsFLAGS_SOFTPROOFING | (gamut_warn ? cmsFLAGS_GAMUTCHECK : 0) |
+                              (input.has_alpha && output.has_alpha ? cmsFLAGS_COPY_ALPHA : 0) |
+                                  (softproof ? cmsFLAGS_SOFTPROOFING : 0) |
+                                  (gamut_warn ? cmsFLAGS_GAMUTCHECK : 0) |
                                   lcms_bpc(proof_intent))
                         : cmsCreateTransformTHR(
                               get_context(), input.profile->getHandle(),
@@ -116,11 +120,11 @@ public:
                             std::shared_ptr<Profile> const &proof = nullptr,
                             RenderingIntent proof_intent = RenderingIntent::AUTO,
                             bool premultiplied = true, bool gamut_warn = false,
-                            bool in_alpha = true, bool out_alpha = true)
+                            bool in_alpha = true, bool out_alpha = true, bool softproof = true)
     {
         auto input  = Format(in_profile, sizeof(TypeIn), std::is_integral_v<TypeIn>, premultiplied, in_alpha);
         auto output = Format(out_profile, sizeof(TypeOut), std::is_integral_v<TypeOut>, false, out_alpha);
-        return TransformSurface(input, output, intent, proof, proof_intent, gamut_warn);
+        return TransformSurface(input, output, intent, proof, proof_intent, gamut_warn, softproof);
     }
 
     /**
@@ -139,6 +143,41 @@ public:
     {
         cmsDoTransformLineStride(_handle, px_in, px_out, width, height, stride_in ? stride_in : width * _pixel_size_in,
                                  stride_out ? stride_out : width * _pixel_size_out, 0, 0);
+    }
+
+    /** Apply this transform to a Cairo ARGB32/RGB24 byte buffer. */
+    void do_transform_8bit(int width, int height, uint8_t const *px_in, uint8_t *px_out,
+                           int stride_in = 0, int stride_out = 0) const
+    {
+        if (_pixel_size_in == 4 && _pixel_size_out == 4) {
+            do_transform<uint8_t, uint8_t>(width, height, px_in, px_out, stride_in, stride_out);
+            return;
+        }
+
+        assert(_pixel_size_in == 8 && _pixel_size_out == 8);
+        auto const in_stride = stride_in ? stride_in : width * 4;
+        auto const out_stride = stride_out ? stride_out : width * 4;
+        std::vector<uint16_t> input(static_cast<size_t>(width) * height * 4);
+        std::vector<uint16_t> output(input.size());
+
+        for (int y = 0; y < height; ++y) {
+            auto const *src = px_in + y * in_stride;
+            auto *dst = input.data() + static_cast<size_t>(y) * width * 4;
+            for (int x = 0; x < width * 4; ++x) {
+                dst[x] = static_cast<uint16_t>(src[x] * 257u);
+            }
+        }
+
+        do_transform<uint16_t, uint16_t>(width, height, input.data(), output.data(), width * 8,
+                                         width * 8);
+
+        for (int y = 0; y < height; ++y) {
+            auto const *src = output.data() + static_cast<size_t>(y) * width * 4;
+            auto *dst = px_out + y * out_stride;
+            for (int x = 0; x < width * 4; ++x) {
+                dst[x] = static_cast<uint8_t>((src[x] + 128u) / 257u);
+            }
+        }
     }
 
     /**

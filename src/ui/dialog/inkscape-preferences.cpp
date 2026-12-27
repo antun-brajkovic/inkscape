@@ -2546,8 +2546,8 @@ void InkscapePreferences::initPageIO()
     _page_cms.add_line( true, _("Out of gamut warning color:"), _cms_gamutcolor, "",
                         _("Selects the color used for out of gamut warning"), false);
 
-    _page_cms.add_line( true, _("Device profile:"), _cms_proof_profile, "",
-                        _("The ICC profile to use to simulate device output"), false);
+    _page_cms.add_line( true, _("Fallback device profile:"), _cms_proof_profile, "",
+                        _("Used for soft proofing when the document has no CMYK output profile"), false);
 
     _cms_proof_intent.init("/options/softproof/intent", intentLabels, intentValues, 0);
     _page_cms.add_line( true, _("Device rendering intent:"), _cms_proof_intent, "",

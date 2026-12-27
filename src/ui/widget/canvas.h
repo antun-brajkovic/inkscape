@@ -65,7 +65,7 @@ public:
     /* Configuration */
 
     // Desktop (Todo: Remove.)
-    void set_desktop(SPDesktop *desktop) { _desktop = desktop; }
+    void set_desktop(SPDesktop *desktop);
     SPDesktop *get_desktop() const { return _desktop; }
 
     // Drawing
@@ -185,6 +185,8 @@ private:
 
     // Desktop
     SPDesktop *_desktop = nullptr;
+    sigc::scoped_connection _desktop_document_connection;
+    sigc::scoped_connection _document_modified_connection;
 
     // Drawing
     Inkscape::Drawing *_drawing = nullptr;

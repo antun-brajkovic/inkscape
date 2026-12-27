@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 
+#include "colors/spaces/enum.h"
 #include "preferences.h"
 
 using DirPaths = std::vector<std::pair<std::string, bool>>;
@@ -43,7 +44,12 @@ public:
 
     std::vector<std::shared_ptr<Profile>> getDisplayProfiles() const;
     const std::shared_ptr<Profile> &getDisplayProfile(bool &updated);
-    const std::shared_ptr<TransformSurface> &getDisplayTransform();
+    const std::shared_ptr<TransformSurface> &getDisplayTransform(std::shared_ptr<Profile> proof = nullptr,
+                                                                 int proof_intent = 0,
+                                                                 bool proof_bpc = false,
+                                                                 bool softproof = true,
+                                                                 bool gamut_warn = false,
+                                                                 std::vector<double> gamut_warn_color = {0.0, 1.0, 0.0});
 
     std::vector<std::shared_ptr<Profile>> getOutputProfiles() const;
 
@@ -69,6 +75,12 @@ private:
     std::shared_ptr<TransformSurface> _display_transform;
     bool _display = false;
     int _display_intent = -1;
+    std::string _proof_profile_id;
+    int _proof_intent = -1;
+    bool _proof_bpc = false;
+    bool _softproof = true;
+    bool _gamut_warn = false;
+    std::vector<double> _gamut_warn_color;
 
     Inkscape::PrefObserver _prefs_observer;
 };
