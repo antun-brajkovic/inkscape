@@ -228,6 +228,15 @@
       </object>
     </child>
   </object>
+  <object class="GtkSizeGroup" id="size-spin-buttons">
+    <property name="mode">horizontal</property>
+    <widgets>
+      <widget name="obj-x"/>
+      <widget name="obj-y"/>
+      <widget name="obj-width"/>
+      <widget name="obj-height"/>
+    </widgets>
+  </object>
   <object class="GtkGrid" id="label-props">    <!--dim: 5, 1-->
 
     <child>
